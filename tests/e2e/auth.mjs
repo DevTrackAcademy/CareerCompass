@@ -10,10 +10,11 @@ import assert from 'node:assert/strict';
 import { and, asc, count, eq, inArray, notInArray, or, sql } from 'drizzle-orm';
 import { assessmentAttempt, auditLog, college, invitation, neonAccount, neonSession, neonUser, studentConsent, studentProfile, userProfile } from '../../src/server/db/schema/index.js';
 import { PERMISSION_IDS } from '../../src/lib/roles.js';
+import { loginNote } from '../../src/server/auth.js';
 import { currentNotice } from '../../src/server/people/consent.js';
 import { createInvitation } from '../../src/server/people/invitations.js';
 import { parseInvitation } from '../../src/server/people/requests.js';
-import { accept, browser, check, collegeIds, db, DETAILS, emails, finish, isOwnApp, logIn, newCollegeName, newPassword, newPerson, ok, register, SITE, toProvider, where } from './live.mjs';
+import { accept, atNeon, browser, check, collegeIds, db, DETAILS, emails, finish, isOwnApp, logIn, logInWithCode, newCollegeName, newPassword, newPerson, ok, SITE, toProvider, where } from './live.mjs';
 
 const [student, other, superAdmin, secondAdmin, staff, staffB, owner] = await Promise.all(Array.from({ length: 7 }, newPerson));
 const inviteStaff = async (who, collegeId, permissions) => ok(await superAdmin.send('POST', '/api/invitations', { name: 'Dummy Staff', email: who.email, collegeId, permissions })).link;
@@ -22,14 +23,23 @@ const inviteStaff = async (who, collegeId, permissions) => ok(await superAdmin.s
  * offer. Without its cookie "dont_remember", Neon takes the same session for a normal one that is due for renewal.
  */
 async function logInAtNeon(who, more) {
-  const reply = await fetch(`${process.env.NEON_AUTH_BASE_URL}/sign-in/email`, { method: 'POST', headers: { 'content-type': 'application/json', origin: new URL(process.env.APP_URL).origin }, body: JSON.stringify({ email: who.email, password: who.password, ...more }) });
+  const reply = await atNeon('sign-in/email', { email: who.email, password: who.password, ...more });
   assert.equal(reply.status, 200);
   return new Map(reply.headers.getSetCookie().map((line) => /^([^=]+)=([^;]*)/.exec(line).slice(1)));
+}
+const tokenOf = (jar) => decodeURIComponent(jar.get('__Secure-neon-auth.session_token')).split('.')[0];
+/** The same cookies with the note of a login with a code, which our site gives only itself. */
+const asCodeLogin = (jar) => new Map([...jar, /^([^=]+)=([^;]*)/.exec(loginNote('code', tokenOf(jar))).slice(1)]);
+/** Only a password login at Neon can be a short one, so these students get a password first. That ends every session. */
+async function addPassword(who) {
+  ok(await who.act('request-reset', { email: who.email }));
+  ok(await who.act('reset-password', { email: who.email, code: (await who.inbox.nextCode()).code, password: who.password }));
+  await logInWithCode(who);
 }
 const without = (jar, name) => new Map([...jar].filter(([key]) => !key.endsWith(name)));
 /** Until when the session in these cookies lasts, in Neon's own table. */
 async function hoursLeft(jar) {
-  const token = decodeURIComponent(jar.get('__Secure-neon-auth.session_token')).split('.')[0];
+  const token = tokenOf(jar);
   const [row] = await db.select({ hours: sql`extract(epoch from ${neonSession.expiresAt} - now())::float / 3600` }).from(neonSession).where(eq(neonSession.token, token));
   return Math.round(row.hours);
 }
@@ -62,42 +72,40 @@ try {
   });
 
   await Promise.all([
-    check('student: register, confirm the email, log in', async () => {
-      const { act, email, password, inbox } = student;
-      ok(await act('sign-up', { name: 'Dummy Student', email, password }));
-      const { subject } = await inbox.nextCode();
-      const again = await act('sign-up', { name: 'Somebody Else', email, password: newPassword() });
-      assert.deepEqual([again.status, again.text, again.set], [200, '{}', []], 'a second registration must look the same');
-      assert.equal((await act('sign-in', { email, password })).code, 'EMAIL_NOT_VERIFIED');
-      const { code } = await inbox.nextCode();
-      assert.equal((await act('verify-email', { email, code: code === '000000' ? '111111' : '000000' })).code, 'INVALID_OTP');
-      ok(await act('verify-email', { email, code }));
-      assert.equal(await where(student, '/dashboard'), '/login', 'confirming the email is not a login');
-      const login = await act('sign-in', { email, password });
-      assert.deepEqual(login.json, {});
+    check('student: a code by email creates the account and logs in', async () => {
+      const { act, email, inbox } = student;
+      ok(await act('send-login-code', { email }));
+      const { code, subject } = await inbox.nextCode();
+      assert.equal((await act('sign-in-code', { email, code: code === '000000' ? '111111' : '000000' })).code, 'INVALID_OTP');
+      const login = await act('sign-in-code', { email, code });
+      assert.deepEqual([login.status, login.json], [200, {}]);
       const cookie = login.set.find((line) => line.includes('session_token='));
       for (const rule of [/HttpOnly/i, /Secure/i, /SameSite=Lax/i, /Max-Age=604800/i]) assert.match(cookie, rule);
+      assert.notEqual((await browser().act('sign-in-code', { email, code })).status, 200, 'a code works once');
+      assert.deepEqual(await db.select({ verified: neonUser.emailVerified }).from(neonUser).where(eq(neonUser.email, email)), [{ verified: true }]);
       assert.equal(await where(student, '/login'), '/onboarding');
       assert.equal(await where(student, '/dashboard'), '/onboarding');
+      assert.equal((await browser().act('sign-up', { name: 'Dummy Student', email, password: newPassword() })).code, 'LOGIN_REFUSED');
       return `email "${subject}"`;
     }),
     check('second student and first Super Admin', async () => {
-      await register(other);
-      await logIn(other);
+      await logInWithCode(other);
       const { link } = await createInvitation(db, { actor: null, input: parseInvitation({ role: 'super_admin', name: 'Dummy Super Admin', email: superAdmin.email }) });
       assert.equal(await accept(superAdmin, link), 'super_admin');
       assert.equal(await where(superAdmin, '/login'), '/admin');
     }),
     check('an email that a stranger registered first belongs to its owner', async () => {
-      const stranger = { ...browser(), email: owner.email, password: newPassword() };
-      ok(await stranger.act('sign-up', { name: 'Dummy Stranger', email: owner.email, password: stranger.password }));
+      const stranger = { email: owner.email, password: newPassword() };
+      assert.equal((await atNeon('sign-up/email', { name: 'Dummy Stranger', ...stranger })).status, 200);
       await owner.inbox.nextCode();
-      // "Forgot Password?" is the owner's way in. The code reaches only the owner.
-      ok(await owner.act('request-reset', { email: owner.email }));
-      ok(await owner.act('reset-password', { email: owner.email, code: (await owner.inbox.nextCode()).code, password: owner.password }));
-      await logIn(owner);
+      await logInWithCode(owner);
       assert.equal(await where(owner, '/dashboard'), '/onboarding');
-      assert.equal((await stranger.act('sign-in', { email: owner.email, password: stranger.password })).code, 'INVALID_EMAIL_OR_PASSWORD');
+      const reply = await atNeon('sign-in/email', stranger);
+      if (reply.status !== 200) return `Neon refuses the password of the stranger (${reply.status})`;
+      const jar = new Map(reply.headers.getSetCookie().map((line) => /^([^=]+)=([^;]*)/.exec(line).slice(1)));
+      assert.equal(await where(browser(jar), '/dashboard'), '/account');
+      assert.equal((await browser(jar).send('PUT', '/api/profile', { ...DETAILS, phoneNumber: owner.phone, unlistedCollegeName: 'Dummy College' })).code, 'ACCOUNT_BLOCKED');
+      return 'Neon accepts the password of the stranger, our site does not';
     }),
     check('GitHub is ready, or says that it is not', async () => {
       const github = await browser().act('social', { provider: 'github' });
@@ -112,21 +120,6 @@ try {
   ]);
 
   await Promise.all([
-    check('password reset by email ends every session', async () => {
-      const old = other.copy();
-      const visitor = browser();
-      ok(await visitor.act('request-reset', { email: other.email }));
-      const { code, subject } = await other.inbox.nextCode();
-      const password = newPassword();
-      ok(await visitor.act('reset-password', { email: other.email, code, password }));
-      assert.equal(await where(old, '/dashboard'), '/login');
-      assert.equal((await old.send('GET', '/api/attempts')).status, 401);
-      assert.equal((await visitor.act('sign-in', { email: other.email, password: other.password })).code, 'INVALID_EMAIL_OR_PASSWORD');
-      other.password = password;
-      await logIn(other);
-      assert.equal(await where(other, '/dashboard'), '/onboarding');
-      return `email "${subject}"`;
-    }),
     check('Super Admin adds two colleges and invites staff: one permission in the first, all in the second', async () => {
       [a, b] = await Promise.all([nameA, nameB].map(async (name) => ok(await superAdmin.send('POST', '/api/colleges', { name, city: 'Pune' })).id));
       collegeIds.push(a, b);
@@ -140,13 +133,29 @@ try {
     }),
   ]);
 
+  await check('password reset by email ends every session', async () => {
+    const old = staff.copy();
+    const visitor = browser();
+    ok(await visitor.act('request-reset', { email: staff.email }));
+    const { code, subject } = await staff.inbox.nextCode();
+    const password = newPassword();
+    ok(await visitor.act('reset-password', { email: staff.email, code, password }));
+    assert.equal(await where(old, '/staff'), '/login');
+    assert.equal((await old.send('GET', '/api/attempts')).status, 401);
+    assert.equal((await visitor.act('sign-in', { email: staff.email, password: staff.password })).code, 'INVALID_EMAIL_OR_PASSWORD');
+    staff.password = password;
+    await logIn(staff);
+    assert.equal(await where(staff, '/login'), '/staff');
+    return `email "${subject}"`;
+  });
+
   await check('without the consent notice nobody becomes a student, and nothing is saved', async () => {
     const [{ id }] = await db.select({ id: neonUser.id }).from(neonUser).where(eq(neonUser.email, student.email));
     const { version, text } = currentNotice();
     const page = (await student.open('/onboarding')).text;
     assert(page.includes(text), 'the page shows the current text');
     assert(!/<input[^>]*id="accepted"[^>]*checked/.test(page), 'the box is not ticked in advance');
-    const put = async (more) => { const { status, code } = await student.send('PUT', '/api/profile', { ...DETAILS, acceptedVersion: undefined, collegeId: a, ...more }); return [status, code]; };
+    const put = async (more) => { const { status, code } = await student.send('PUT', '/api/profile', { ...DETAILS, phoneNumber: student.phone, acceptedVersion: undefined, collegeId: a, ...more }); return [status, code]; };
     assert.deepEqual(await put({}), [403, 'CONSENT_REQUIRED']);
     assert.deepEqual(await put({ acceptedVersion: 'draft-2026-12-27' }), [409, 'CONFLICT']);
     for (const more of [{ acceptedVersion: true }, { accepted: true }]) assert.equal((await put(more))[0], 400);
@@ -156,26 +165,27 @@ try {
   });
 
   await check('students accept the notice and complete their profiles', async () => {
-    ok(await student.send('PUT', '/api/profile', { ...DETAILS, name: 'Dummy Renamed', collegeId: a }));
-    ok(await other.send('PUT', '/api/profile', { ...DETAILS, collegeId: b }));
+    ok(await student.send('PUT', '/api/profile', { ...DETAILS, phoneNumber: student.phone, name: 'Dummy Renamed', collegeId: a }));
+    ok(await other.send('PUT', '/api/profile', { ...DETAILS, phoneNumber: other.phone, collegeId: b }));
     assert.equal(await where(student, '/login'), '/dashboard');
     const saved = await db.select({ version: studentConsent.termsVersion, age: sql`extract(epoch from now() - ${studentConsent.acceptedAt})::float` }).from(studentConsent).innerJoin(neonUser, eq(neonUser.id, studentConsent.userId)).where(eq(neonUser.email, student.email));
     assert.deepEqual(saved.map(({ version }) => version), [currentNotice().version]);
     assert(saved[0].age >= 0 && saved[0].age < 60, 'the time of acceptance is the server time');
     const page = await student.open('/profile');
-    for (const text of ['Dummy Renamed', '+919876543210', nameA, 'Waiting for college approval']) assert(page.text.includes(text), text);
+    for (const text of ['Dummy Renamed', student.phone, nameA, 'Waiting for college approval']) assert(page.text.includes(text), text);
   });
 
   await Promise.all([
     check('a short login is never made longer by our site', async () => {
-      const jar = await logInAtNeon(student, { rememberMe: false });
+      await addPassword(student);
+      const jar = asCodeLogin(await logInAtNeon(student, { rememberMe: false }));
       assert.equal(await hoursLeft(jar), 24);
       // Each time without the signed copy, as after five minutes.
       const visits = {
         page: (who) => who.open('/dashboard'),
         API: (who) => who.send('GET', '/api/attempts'),
         'login page': (who) => who.open('/login'),
-        'API that proxy.js does not see': (who) => who.send('PUT', '/api/profile', { ...DETAILS, name: 'Dummy Renamed Again', collegeId: a }),
+        'API that proxy.js does not see': (who) => who.send('PUT', '/api/profile', { ...DETAILS, phoneNumber: student.phone, name: 'Dummy Renamed Again', collegeId: a }),
         'return from Google with an invented code': (who) => who.open('/dashboard?neon_auth_session_verifier=x'),
       };
       for (const [name, visit] of Object.entries(visits)) {
@@ -186,8 +196,9 @@ try {
       return `still 24 h after ${Object.keys(visits).length} kinds of visits`;
     }),
     check('a normal login goes on for seven days, in the database and in the browser', async () => {
+      await addPassword(other);
       assert.equal(await hoursLeft(other.jar), 168);
-      const jar = without(await logInAtNeon(other, { rememberMe: false }), 'dont_remember');
+      const jar = asCodeLogin(without(await logInAtNeon(other, { rememberMe: false }), 'dont_remember'));
       assert.equal(await hoursLeft(jar), 24);
       const who = browser(jar);
       // Read without proxy.js, where the browser could not get the new cookie.
@@ -226,10 +237,10 @@ try {
 
   await check('staff do only what is allowed', async () => {
     const before = (await staff.open('/staff')).text;
-    assert(before.includes(student.email) && !before.includes('+919876543210'), 'a waiting student is shown without a phone number');
+    assert(before.includes(student.email) && !before.includes(student.phone), 'a waiting student is shown without a phone number');
     ok(await staff.send('PATCH', `/api/students/${studentId}`, { decision: 'approve' }));
     assert(!(await staff.open('/staff')).text.includes(student.email), 'approved students need another permission');
-    assert((await studentsPage(a)).includes('+919876543210'), 'the Super Admin sees the approved student');
+    assert((await studentsPage(a)).includes(student.phone), 'the Super Admin sees the approved student');
     assert(!(await studentsPage(b)).includes(student.email), 'and only in the right college');
   });
 
@@ -350,7 +361,7 @@ try {
     assert.equal(status, 200);
     assert(text.includes(other.email), 'the own student is shown');
     for (const secret of [student.email, staff.email, studentId, attemptId, nameA]) assert(!text.includes(secret), '/staff shows something of the other college');
-    for (const extra of [{ collegeStatus: 'approved' }, { role: 'staff' }, { role: 'super_admin' }]) assert.equal((await other.send('PUT', '/api/profile', { ...DETAILS, collegeId: b, ...extra })).status, 400);
+    for (const extra of [{ collegeStatus: 'approved' }, { role: 'staff' }, { role: 'super_admin' }]) assert.equal((await other.send('PUT', '/api/profile', { ...DETAILS, phoneNumber: other.phone, collegeId: b, ...extra })).status, 400);
     return `${attacks.length * Object.keys(outsiders).length} requests refused`;
   });
 
@@ -364,7 +375,7 @@ try {
       ['PATCH', mine, { role: 'super_admin' }],
       ['PATCH', mine, { status: 'active' }],
       ['DELETE', mine],
-      ['PUT', '/api/profile', { ...DETAILS, collegeId: a }],
+      ['PUT', '/api/profile', { ...DETAILS, phoneNumber: staffB.phone, collegeId: a }],
     ];
     const profile = async () => (await db.select().from(userProfile).where(eq(userProfile.userId, idOf(staffB))))[0];
     const before = await profile();
@@ -382,7 +393,7 @@ try {
     let { text } = await staffB.open('/staff');
     assert(text.includes(student.email) && !text.includes(other.email), 'only the new college is shown');
     ok(await superAdmin.send('DELETE', person));
-    assert.equal(await where(staffB, '/staff'), '/onboarding');
+    assert.equal(await where(staffB, '/staff'), '/account', 'a password opens nothing without a role');
     assert.equal((await staffB.send('PATCH', `/api/students/${studentId}`, { decision: 'reject' })).status, 403);
     // The login still exists, so the new invitation takes the same password.
     const token = (await inviteStaff(staffB, b, PERMISSION_IDS)).split('#')[1];
@@ -418,7 +429,7 @@ try {
     }
     ok(await secondAdmin.send('POST', '/api/invitations', { name: 'Dummy Staff', email: emails[emails.push(`dummy-${newPassword().toLowerCase()}@example.com`) - 1], collegeId: a, permissions: [] }));
     ok(await superAdmin.send('DELETE', path));
-    assert.equal(await where(secondAdmin, '/admin'), '/onboarding');
+    assert.equal(await where(secondAdmin, '/admin'), '/account');
     const log = await db.select({ action: auditLog.action, actor: auditLog.actorUserId, details: auditLog.details }).from(auditLog).where(or(eq(auditLog.actorUserId, second), eq(auditLog.targetUserId, second))).orderBy(asc(auditLog.id));
     assert.deepEqual([log[0].action, log.at(-1).action, log.at(-1).details], ['invitation.accept', 'user.remove', { role: 'super_admin' }]);
     assert(log.some(({ action, actor }) => action === 'invitation.create' && actor === second), 'the log still says what a removed Super Admin did');

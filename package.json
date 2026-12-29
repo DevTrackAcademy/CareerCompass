@@ -4,6 +4,9 @@
   "version": "0.1.0",
   "description": "DevTrack Academy Career Intelligence Engine — deterministic, explainable backend assessment engine.",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "assess:terminal": "tsx scripts/explain-assessment.ts",
     "dev": "next dev",
@@ -21,19 +24,14 @@
     "test:e2e:survey": "node tests/e2e/neon.mjs"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
     "@neon/auth": "^0.10.0",
     "@neon/config": "^1.20.0",
-    "@neon/env": "^2.2.1",
     "@neondatabase/serverless": "^1.2.2",
     "@tailwindcss/postcss": "^4.3.5",
-    "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
-    "dotenv": "^17.2.3",
     "drizzle-orm": "^0.45.4",
     "express": "^4.21.2",
     "jose": "^6.2.5",
-    "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "next": "^16.5.3",
     "react": "^19.0.1",
@@ -46,7 +44,6 @@
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
-    "autoprefixer": "^10.4.21",
     "drizzle-kit": "^0.31.11",
     "esbuild": "0.28.2",
     "tailwindcss": "^4.3.3",

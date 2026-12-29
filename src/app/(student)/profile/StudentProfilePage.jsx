@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { LogoutButton } from '@/src/components/LogoutButton';
 import { StudentDetailsForm } from '@/src/components/StudentDetailsForm';
@@ -165,12 +164,7 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
               className="mt-auto bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-4 dta-shadow-sm flex items-center justify-between gap-3"
               aria-label="Account session"
             >
-              <div className="flex flex-col gap-0.5 min-w-0">
-                <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Session</h2>
-                <Link href="/forgot-password" className="font-body text-[12.5px] underline underline-offset-4 text-light-on-surface-muted dark:text-dark-on-surface-muted">
-                  Change password
-                </Link>
-              </div>
+              <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Session</h2>
 
               <LogoutButton />
             </section>

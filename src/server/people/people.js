@@ -272,7 +272,7 @@ export async function hasOpenInvitation(db, email) {
 export async function saveProfile(db, { actor, input }) {
   const { name: _name, acceptedVersion, collegeId, ...details } = input;
   if (!actor.role && (await hasOpenInvitation(db, actor.email))) throw refuse('CONFLICT', 'You have an invitation. Please open the link in it instead.');
-  return db.transaction(async (tx) => {
+  const saved = db.transaction(async (tx) => {
     await tx.insert(userProfile).values({ userId: actor.userId, role: 'student' }).onConflictDoNothing();
     const [mine] = await tx.select({ role: userProfile.role, collegeId: userProfile.collegeId, collegeStatus: userProfile.collegeStatus }).from(userProfile).where(eq(userProfile.userId, actor.userId)).for('update');
     // It may have become a staff account a moment ago.
@@ -292,5 +292,9 @@ export async function saveProfile(db, { actor, input }) {
     await tx.insert(studentProfile).values({ userId: actor.userId, ...details })
       .onConflictDoUpdate({ target: studentProfile.userId, set: { ...details, updatedAt: now } });
     return { collegeStatus: keep ? mine.collegeStatus : collegeId === null ? null : 'pending' };
+  });
+  // The phone number is the only value here that must be unique.
+  return saved.catch((error) => {
+    throw isDuplicate(error) ? refuse('CONFLICT', 'This phone number already belongs to another account. Please check the number.') : error;
   });
 }

@@ -140,7 +140,7 @@ const LOGOS = {
   ),
 };
 
-export const UnfinishedLogin = () => <Notice>The login was cancelled or not finished. Nothing was saved. You can try again, or use your email and password.</Notice>;
+export const UnfinishedLogin = () => <Notice>The login was cancelled or not finished. Nothing was saved. You can try again, or use a code sent to your email.</Notice>;
 
 /** For students only: the server refuses these logins for staff and Super Admins. `onChoose` gets "google" or "github". */
 export function SocialButtons({ pending, onChoose }) {

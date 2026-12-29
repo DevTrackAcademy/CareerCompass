@@ -15,7 +15,11 @@ const post = async (action, body) => (await call('POST', `/auth/${action}`, body
 export const logIn = async ({ email, password }) =>
   checkEmail(email) ?? (password ? null : invalid('Please enter your password.')) ?? post('sign-in', { email, password });
 
-/** `token` is the secret of an invitation, which also works while student accounts are closed. */
+/** For students: a code by email, and the login with it. Both also work for an email that has no account yet. */
+export const sendLoginCode = async ({ email }) => checkEmail(email) ?? post('send-login-code', { email });
+export const logInWithCode = async ({ email, code }) => checkCode(code) ?? post('sign-in-code', { email, code: code.trim() });
+
+/** For invited people. `token` is the secret of the invitation. */
 export const register = async ({ name, email, password, token }) =>
   (name.trim().length >= 2 ? null : invalid('Please enter your full name.')) ?? checkEmail(email) ?? checkNewPassword(password) ?? post('sign-up', { name, email, password, ...(token && { token }) });
 

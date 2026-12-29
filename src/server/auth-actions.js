@@ -7,9 +7,9 @@ import { eq } from 'drizzle-orm';
 import { ServiceError } from '../v2/server/assessmentService.ts';
 import { loadActor } from './access.js';
 import { limiter } from './api.js';
-import { appOrigin, callNeonAuth, noPasswordNote, passwordNote } from './auth.js';
+import { appOrigin, callNeonAuth, loginNote, noLoginNote } from './auth.js';
 import { getDb } from './db/client.js';
-import { neonAccount } from './db/schema/index.js';
+import { neonAccount, neonUser } from './db/schema/index.js';
 import { onboardingClosed, onboardingOpen } from './people/consent.js';
 import { readInvitation } from './people/invitations.js';
 import { parseToken } from './people/requests.js';
@@ -27,19 +27,23 @@ const FIELDS = {
 };
 const clean = (value) => value.trim().toLowerCase();
 
-// Per email address, so that one address cannot be flooded with codes or with guesses. Neon Auth let 40 logins through in
-// 6 seconds (measured on 27 December 2026), and sees every visitor under our server's address.
-const countAttempt = limiter(10);
+// So that nobody can flood a mailbox through our site, one address gets at most three emails a minute, of all kinds together.
 const countEmail = limiter(3);
-const SENDS_EMAIL = ['sign-up', 'send-code', 'request-reset'];
+const SENDS_EMAIL = ['send-login-code', 'sign-up', 'send-code', 'request-reset'];
 
+// There is no limit of our own on login attempts. Neon Auth let 40 logins through in 6 seconds (measured on
+// 27 December 2026), so guessing passwords must be stopped in front of the application, for example with AWS WAF.
 const ACTIONS = {
-  'sign-up': { fields: ['name', 'email', 'password', 'token'], check: mayRegister, path: 'sign-up/email', body: ({ name, email, password }) => ({ name: name.trim(), email: clean(email), password }) },
+  // Students log in with a code from an email. For a new email address, Neon creates the account with the first code.
+  'send-login-code': { fields: ['email'], check: mayUseCode, path: 'email-otp/send-verification-otp', body: ({ email }) => ({ email: clean(email), type: 'sign-in' }) },
+  'sign-in-code': { fields: ['email', 'code'], check: mayUseCode, path: 'sign-in/email-otp', body: ({ email, code }) => ({ email: clean(email), otp: code }), note: 'code' },
+  // Passwords are for staff and Super Admins, who register with an invitation.
+  'sign-up': { fields: ['name', 'email', 'password', 'token'], check: mustBeInvited, path: 'sign-up/email', body: ({ name, email, password }) => ({ name: name.trim(), email: clean(email), password }) },
   'send-code': { fields: ['email'], path: 'email-otp/send-verification-otp', body: ({ email }) => ({ email: clean(email), type: 'email-verification' }) },
   'verify-email': { fields: ['email', 'code'], path: 'email-otp/verify-email', body: ({ email, code }) => ({ email: clean(email), otp: code }) },
-  'sign-in': { fields: ['email', 'password'], path: 'sign-in/email', body: ({ email, password }) => ({ email: clean(email), password }) },
+  'sign-in': { fields: ['email', 'password'], path: 'sign-in/email', body: ({ email, password }) => ({ email: clean(email), password }), note: 'password' },
   // Google or GitHub sends the visitor to /dashboard, where proxy.js finishes the login.
-  social: { fields: ['provider'], check: mayRegister, path: 'sign-in/social', body: ({ provider }) => ({ provider, callbackURL: `${appOrigin()}/dashboard`, errorCallbackURL: `${appOrigin()}/login` }) },
+  social: { fields: ['provider'], check: mustBeOpen, path: 'sign-in/social', body: ({ provider }) => ({ provider, callbackURL: `${appOrigin()}/dashboard`, errorCallbackURL: `${appOrigin()}/login` }) },
   'request-reset': { fields: ['email'], path: 'email-otp/request-password-reset', body: ({ email }) => ({ email: clean(email) }) },
   'reset-password': { fields: ['email', 'code', 'password'], path: 'email-otp/reset-password', body: ({ email, code, password }) => ({ email: clean(email), otp: code, password }) },
   'remove-logins': { fields: [], run: removeLogins },
@@ -68,30 +72,45 @@ export function parseAction(name, body) {
   return known && fields.every((field) => FIELDS[field](body[field])) ? body : undefined;
 }
 
-/**
- * While student accounts are closed, only someone with an open invitation can register. Google and GitHub are closed too:
- * they create an account at the first login, and only students may use them.
- */
-async function mayRegister({ email, token }) {
-  if (onboardingOpen()) return;
+/** Google and GitHub create an account at the first login, and only students may use them. */
+function mustBeOpen() {
+  if (!onboardingOpen()) throw onboardingClosed();
+}
+
+/** Only someone with an open invitation can register with a password, and only with the invited email. */
+async function mustBeInvited({ email, token }) {
   const invited = token && (await readInvitation(getDb(), { token }));
-  if (!invited || invited.email !== clean(email)) throw onboardingClosed();
+  if (invited && invited.email === clean(email)) return;
+  mustBeOpen();
+  throw new ServiceError('LOGIN_REFUSED', 'Please create your account with a code sent to your email.');
+}
+
+/**
+ * While student accounts are closed, a code must not create one. An unknown email then gets the same answers as a known one,
+ * but no email is sent and no code works.
+ */
+async function mayUseCode({ email, code }) {
+  if (onboardingOpen()) return true;
+  const [known] = await getDb().select({ id: neonUser.id }).from(neonUser).where(eq(neonUser.email, clean(email)));
+  if (!known && code) throw refusal('INVALID_OTP');
+  return Boolean(known);
 }
 
 /** Runs the action. Returns { body, cookies }. The reply never holds a session token, so no script can read one. */
 export async function runAction(name, { request, input }) {
-  const { path, body, run, check } = ACTIONS[name];
+  const { path, body, run, check, note } = ACTIONS[name];
   if (run) return run(request);
-  if (input.email) (SENDS_EMAIL.includes(name) ? countEmail : countAttempt)(`${name} ${clean(input.email)}`);
-  await check?.(input);
+  // Before the check, so that an unknown address gets the same answers as a known one.
+  if (SENDS_EMAIL.includes(name)) countEmail(clean(input.email));
+  if ((await check?.(input)) === false) return { body: {}, cookies: [] };
   const { ok, status, code, data, cookies } = await callNeonAuth(request, path, body(input));
-  if (ok && name === 'sign-in') cookies.push(passwordNote(data.token));
-  if (name === 'sign-out') cookies.push(noPasswordNote());
+  if (ok && note) cookies.push(loginNote(note, data.token));
+  if (name === 'sign-out') cookies.push(noLoginNote());
   if (ok) return { body: name === 'social' ? { url: data.url } : {}, cookies };
   if (status === 429) throw new ServiceError('RATE_LIMITED', 'Too many attempts. Please wait a minute and try again.');
   // Leaving always works for the visitor, also when the session is already gone.
   if (name === 'sign-out') return { body: {}, cookies };
-  if (name === 'social') throw new ServiceError('LOGIN_REFUSED', 'This login is not available yet. Please use your email and password.');
+  if (name === 'social') throw new ServiceError('LOGIN_REFUSED', 'This login is not available yet. Please use a code sent to your email.');
   throw refusal(code);
 }
 
@@ -109,7 +128,7 @@ async function removeLogins(request) {
     last = await callNeonAuth(request, path, body);
     if (!last.ok) throw refusal(last.code);
   }
-  return { body: {}, cookies: [...last.cookies, noPasswordNote()] };
+  return { body: {}, cookies: [...last.cookies, noLoginNote()] };
 }
 
 /** Changes the name of the person who sent `request`. Returns the cookies for the reply. */

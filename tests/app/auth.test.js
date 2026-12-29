@@ -15,7 +15,7 @@ import { neonUser, userProfile } from '../../src/server/db/schema/index.js';
 import { TERMS_VERSION } from '../../src/server/people/consent.js';
 import { browser } from './browser.js';
 import { ORIGIN, startNeonAuth } from './fake-neon-auth.js';
-import { addCollege, addUser, createDatabase } from './helpers.js';
+import { addCollege, addUser, createDatabase, newPhone } from './helpers.js';
 
 let client;
 let db;
@@ -40,59 +40,103 @@ async function visit(who, path = '/dashboard') {
   const { headers, set } = await who.send((request) => proxy(new NextRequest(ORIGIN + path, { headers: request.headers })), { method: 'GET' });
   return { to: headers.get('location')?.replace(ORIGIN, '') ?? null, cookie: headers.get('x-middleware-request-cookie'), set };
 }
-const DETAILS = { name: 'New Student', phoneNumber: '98765 43210', unlistedCollegeName: 'Some College', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030, acceptedVersion: TERMS_VERSION };
+const DETAILS = { name: 'New Student', phoneNumber: newPhone(), unlistedCollegeName: 'Some College', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030, acceptedVersion: TERMS_VERSION };
 
-/** Registered, email confirmed and logged in, but without a profile. */
-async function registered(email = newEmail()) {
-  const who = browser();
-  expect((await act(who, 'sign-up', { name: 'New Student', email, password })).status).toBe(200);
-  expect((await act(who, 'verify-email', { email, code: neon.codeFor(email) })).status).toBe(200);
-  expect((await act(who, 'sign-in', { email, password })).status).toBe(200);
+/** A new student after the first login with a code, but without a profile. */
+async function registered(email = newEmail(), who = browser()) {
+  expect((await act(who, 'send-login-code', { email })).status).toBe(200);
+  expect((await act(who, 'sign-in-code', { email, code: neon.codeFor(email) })).status).toBe(200);
   return who;
+}
+/** A Super Admin, who has a password. */
+async function admin() {
+  const email = newEmail();
+  await neon.addLogin(await addUser(db, { role: 'super_admin', email }), { password });
+  return email;
 }
 
 describe('registration and login', () => {
-  it('register, confirm the email, log in, complete the profile', async () => {
+  it('a student gets a code by email, which creates the account and logs in, and completes the profile', async () => {
     const who = browser();
     const email = newEmail();
-    expect(await act(who, 'sign-up', { name: 'New Student', email: email.toUpperCase(), password })).toMatchObject({ status: 200, body: {}, set: [] });
-    expect(await act(who, 'sign-in', { email, password })).toMatchObject({ status: 403, code: 'EMAIL_NOT_VERIFIED' });
-    expect(await act(who, 'verify-email', { email, code: '000000' })).toMatchObject({ status: 400, code: 'INVALID_OTP' });
-    expect((await act(who, 'verify-email', { email, code: neon.codeFor(email) })).status).toBe(200);
-    // Confirming the email is not a login.
-    expect(await actorOf(who)).toBeNull();
-
-    const login = await act(who, 'sign-in', { email, password });
-    expect(login.body).toEqual({});
+    expect(await act(who, 'send-login-code', { email: email.toUpperCase() })).toMatchObject({ status: 200, body: {}, set: [] });
+    expect(neon.sent.at(-1).body).toEqual({ email, type: 'sign-in' });
+    expect(await act(who, 'sign-in-code', { email, code: '000000' })).toMatchObject({ status: 400, code: 'INVALID_OTP', set: [] });
+    const code = neon.codeFor(email);
+    const login = await act(who, 'sign-in-code', { email, code });
+    expect(login).toMatchObject({ status: 200, body: {} });
     const session = login.set.find((line) => line.includes('session_token='));
     for (const rule of [/HttpOnly/i, /Secure/i, /SameSite=Lax/i, /Path=\//i]) expect(session).toMatch(rule);
     expect(login.text).not.toMatch(/token/i);
+    expect((await act(browser(), 'sign-in-code', { email, code })).code).toBe('INVALID_OTP');
 
     expect(destinationOf(await actorOf(who))).toBe('/onboarding');
     expect(await who.send(assessmentRoute.GET, { method: 'GET' })).toMatchObject({ status: 403, code: 'PROFILE_INCOMPLETE' });
     expect((await who.send(profileRoute.PUT, { method: 'PUT', body: DETAILS })).status).toBe(200);
-    expect(await actorOf(who)).toMatchObject({ role: 'student', email, collegeId: null });
+    expect(await actorOf(who)).toMatchObject({ role: 'student', email, name: 'New Student', collegeId: null });
     expect(destinationOf(await actorOf(who))).toBe('/dashboard');
     expect((await who.send(assessmentRoute.GET, { method: 'GET' })).status).toBe(200);
   });
 
-  it('a second registration of an email looks the same, changes nothing and sends no email', async () => {
+  it('the next code opens the same account', async () => {
     const email = newEmail();
-    await registered(email);
-    const again = await act(browser(), 'sign-up', { name: 'Someone Else', email, password: 'another password' });
-    expect(again).toMatchObject({ status: 200, body: {}, set: [] });
-    expect(neon.codeFor(email)).toBeUndefined();
-    expect(await db.select().from(neonUser).where(eq(neonUser.email, email))).toMatchObject([{ name: 'New Student' }]);
-    expect((await act(browser(), 'sign-in', { email, password: 'another password' })).code).toBe('INVALID_EMAIL_OR_PASSWORD');
-    expect((await act(browser(), 'sign-in', { email, password })).status).toBe(200);
+    const [first, second] = [await registered(email), await registered(email.toUpperCase())];
+    expect((await actorOf(second)).userId).toBe((await actorOf(first)).userId);
+    expect(await db.select().from(neonUser).where(eq(neonUser.email, email))).toHaveLength(1);
+  });
+
+  it('students cannot register with a password', async () => {
+    const before = neon.sent.length;
+    expect((await act(browser(), 'sign-up', { name: 'New Student', email: newEmail(), password })).code).toBe('LOGIN_REFUSED');
+    expect(neon.sent).toHaveLength(before);
+  });
+
+  it('a stranger who registered the email first, with a password, never gets into the account', async () => {
+    const email = newEmail();
+    await neon.direct('sign-up/email', { name: 'Stranger', email, password });
+    const owner = await registered(email);
+    expect(problemOf(await actorOf(owner))).toBe('PROFILE_INCOMPLETE');
+    // The real Neon refuses the stranger's password from here on. This stand-in accepts it, to test our own rule.
+    const stranger = browser();
+    const enters = async () => {
+      expect((await act(stranger, 'sign-in', { email, password })).status).toBe(200);
+      const { token } = await neon.direct('sign-in/email', { email, password });
+      for (const who of [stranger, browser(`__Secure-neon-auth.session_token=${token}`)]) {
+        expect(problemOf(await actorOf(who))).toBe('CODE_ONLY');
+        expect(destinationOf(await actorOf(who))).toBe('/account');
+        expect(await who.send(profileRoute.PUT, { method: 'PUT', body: DETAILS })).toMatchObject({ status: 403, code: 'ACCOUNT_BLOCKED' });
+        expect((await who.send(assessmentRoute.GET, { method: 'GET' })).status).toBe(403);
+      }
+    };
+    await enters();
+    expect((await owner.send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, phoneNumber: newPhone() } })).status).toBe(200);
+    await enters();
+    expect(problemOf(await actorOf(owner))).toBeNull();
+  });
+
+  it('a code never opens a staff or administrator account', async () => {
+    const who = await registered(await admin());
+    expect(await actorOf(who)).toMatchObject({ role: 'super_admin' });
+    expect(problemOf(await actorOf(who))).toBe('PASSWORD_ONLY');
+    expect((await who.send(collegesRoute.POST, { body: { name: 'College', city: 'Pune' } })).code).toBe('ACCOUNT_BLOCKED');
   });
 
   it('a wrong password and an unknown email give the same answer', async () => {
-    const email = newEmail();
-    await registered(email);
+    const email = await admin();
     const [wrong, unknown] = [await act(browser(), 'sign-in', { email, password: 'wrong password' }), await act(browser(), 'sign-in', { email: newEmail(), password })];
     expect(wrong.body).toEqual(unknown.body);
     expect(wrong.status).toBe(unknown.status);
+  });
+
+  it('one address gets at most three emails a minute, of all kinds together', async () => {
+    const [email, before] = [newEmail(), neon.sent.length];
+    const replies = [];
+    for (const [action, address] of [['send-login-code', email], ['request-reset', email.toUpperCase()], ['send-code', email], ['send-login-code', email], ['request-reset', ` ${email}`]]) replies.push(await act(browser(), action, { email: address }));
+    expect(replies.map(({ status }) => status)).toEqual([200, 200, 200, 429, 429]);
+    expect(replies.at(-1)).toMatchObject({ code: 'RATE_LIMITED' });
+    expect(neon.sent).toHaveLength(before + 3);
+    // Others are not held up.
+    expect((await act(browser(), 'send-login-code', { email: newEmail() })).status).toBe(200);
   });
 
   it('the server chooses every setting: unknown fields, actions and other sites are refused', async () => {
@@ -100,21 +144,12 @@ describe('registration and login', () => {
     const account = { name: 'New Student', email: newEmail(), password };
     for (const extra of [{ role: 'super_admin' }, { emailVerified: true }, { collegeId: randomUUID() }, { callbackURL: 'https://other.example' }]) expect((await act(browser(), 'sign-up', { ...account, ...extra })).status).toBe(400);
     expect((await act(browser(), 'sign-in', { email: account.email, password, rememberMe: false })).status).toBe(400);
+    expect((await act(browser(), 'send-login-code', { email: account.email, type: 'forget-password' })).status).toBe(400);
+    expect((await act(browser(), 'sign-in-code', { email: account.email, code: '123456', name: 'x' })).status).toBe(400);
     for (const action of ['admin', 'organization', 'phone-number', 'delete-user', 'get-session', '__proto__', 'constructor']) expect((await act(browser(), action)).status).toBe(404);
     expect((await act(browser(), 'sign-up', account, { headers: { origin: 'https://other.example' } })).code).toBe('FORBIDDEN_ORIGIN');
     expect((await act(browser(), 'social', { provider: 'microsoft' })).status).toBe(400);
     expect(neon.sent).toHaveLength(before);
-  });
-
-  it('limits logins and emails for one address', async () => {
-    const [target, inbox] = [newEmail(), newEmail()];
-    const logins = [];
-    for (let i = 0; i < 11; i++) logins.push((await act(browser(), 'sign-in', { email: target, password: 'wrong password' })).status);
-    expect(logins).toEqual([...Array(10).fill(400), 429]);
-    const emails = [];
-    for (let i = 0; i < 4; i++) emails.push((await act(browser(), 'request-reset', { email: inbox })).status);
-    expect(emails).toEqual([200, 200, 200, 429]);
-    expect((await act(browser(), 'sign-in', { email: newEmail(), password: 'wrong password' })).status).toBe(400);
   });
 });
 
@@ -182,7 +217,7 @@ describe('sessions', () => {
     const [who, email] = [await registered(), newEmail()];
     await registered(email);
     await hasSignedCopy(who);
-    expect((await act(who, 'sign-in', { email, password })).status).toBe(200);
+    await registered(email, who);
     expect((await actorOf(who)).email).toBe(email);
   });
 
@@ -251,7 +286,7 @@ describe('how long a login lasts', () => {
       'API behind proxy.js': (who) => visit(who, '/api/attempts'),
       'page without proxy.js': (who) => actorOf(who),
       API: (who) => who.send(assessmentRoute.GET, { method: 'GET' }),
-      'new name': (who) => who.send(profileRoute.PUT, { method: 'PUT', body: DETAILS }),
+      'new name': (who) => who.send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, phoneNumber: newPhone() } }),
       'return from Google without a login': (who) => visit(who, '/dashboard?neon_auth_session_verifier=x'),
       'return from Google with a used code': (who) => visit(browser(`${who.cookie()}; __Secure-neon-auth.session_challange=x`), '/dashboard?neon_auth_session_verifier=x'),
     };
@@ -294,8 +329,9 @@ describe('how long a login lasts', () => {
 
 describe('forgotten password', () => {
   it('a code sets a new password and ends every session', async () => {
-    const email = newEmail();
-    const who = await registered(email);
+    const email = await admin();
+    const who = browser();
+    expect((await act(who, 'sign-in', { email, password })).status).toBe(200);
     const visitor = browser();
     expect((await act(visitor, 'request-reset', { email })).status).toBe(200);
     const code = neon.codeFor(email);
@@ -337,7 +373,7 @@ describe('Google and GitHub', () => {
     const userId = await addUser(db);
     await neon.addLogin(userId, { password });
     await neon.addLogin(userId, { provider: 'google' });
-    const actor = await actorOf(browser(await neon.cookieFor(userId)));
+    const actor = await actorOf(browser(await neon.cookieFor(userId, { kind: 'code' })));
     expect(actor).toMatchObject({ userId, role: 'student', otherLogins: ['google'] });
     expect(problemOf(actor)).toBeNull();
     expect(await db.select().from(userProfile).where(eq(userProfile.userId, userId))).toHaveLength(1);
@@ -350,7 +386,7 @@ describe('Google and GitHub', () => {
       await neon.addLogin(userId, { password });
       await neon.addLogin(userId, { provider: 'github' });
       await neon.addLogin(userId, { provider: 'google' });
-      const [who, viaGoogle] = [browser(await neon.cookieFor(userId)), browser(await neon.cookieFor(userId, { password: false }))];
+      const [who, viaGoogle] = [browser(await neon.cookieFor(userId)), browser(await neon.cookieFor(userId, { kind: null }))];
       for (const visitor of [who, viaGoogle]) {
         expect(problemOf(await actorOf(visitor))).toBe('PASSWORD_ONLY');
         expect(destinationOf(await actorOf(visitor))).toBe('/account');
@@ -372,7 +408,7 @@ describe('Google and GitHub', () => {
       const userId = await addUser(db, person);
       await neon.addLogin(userId, { password });
       // Nothing is linked any more, for example because the Google login was removed at Neon directly.
-      const cookie = await neon.cookieFor(userId, { password: false });
+      const cookie = await neon.cookieFor(userId, { kind: null });
       const other = await neon.cookieFor(userId);
       const note = other.split('; ').find((pair) => pair.includes('password-login'));
       for (const visitor of [browser(cookie), browser(`${cookie}; ${note}`), browser(`${cookie}; __Host-devtrack.password-login=`)]) {
@@ -386,7 +422,7 @@ describe('Google and GitHub', () => {
   it('students keep every login method', async () => {
     const userId = await addUser(db);
     await neon.addLogin(userId, { provider: 'google' });
-    const who = browser(await neon.cookieFor(userId, { password: false }));
+    const who = browser(await neon.cookieFor(userId, { kind: null }));
     expect(problemOf(await actorOf(who))).toBeNull();
     // Without a password nothing is removed, or the student could not log in any more.
     for (const logins of [['google'], ['github', 'google']]) {

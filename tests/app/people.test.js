@@ -31,7 +31,7 @@ import { listColleges, listOtherStudents, listStaff, listStudents, listSuperAdmi
 import { parseInvitation } from '../../src/server/people/requests.js';
 import { browser } from './browser.js';
 import { startNeonAuth } from './fake-neon-auth.js';
-import { addCollege, addRelease, addUser, begin, createDatabase, DAY, day } from './helpers.js';
+import { addCollege, addRelease, addUser, begin, createDatabase, DAY, day, newPhone } from './helpers.js';
 
 let client;
 let db;
@@ -56,8 +56,9 @@ const password = 'correct horse battery';
 /** Someone who is logged in. */
 async function person(values) {
   const userId = await addUser(db, values);
-  await neon.addLogin(userId, { password });
-  const who = browser(await neon.cookieFor(userId));
+  const isStaff = ['staff', 'super_admin'].includes(values?.role);
+  if (isStaff) await neon.addLogin(userId, { password });
+  const who = browser(await neon.cookieFor(userId, { kind: isStaff ? 'password' : 'code' }));
   return { userId, ...who, actor: () => loadActor(db, who.headers()) };
 }
 /** A college with a staff member who has every permission, an approved and a waiting student. */
@@ -82,8 +83,8 @@ const act = (who, action, body) => who.send(authRoute.POST, { params: { action }
 const tokenOf = (link) => link.split('#')[1];
 const profileOf = async (userId) => (await db.select().from(userProfile).where(eq(userProfile.userId, userId)))[0];
 const lastAudit = async () => (await db.select().from(auditLog).orderBy(desc(auditLog.id)).limit(1))[0];
-const DETAILS = { name: 'Test Person', phoneNumber: '+91 98765-43210', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030 };
-const save = (who, body) => who.send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, ...body } });
+const DETAILS = { name: 'Test Person', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030 };
+const save = (who, body) => who.send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, phoneNumber: newPhone(), ...body } });
 
 describe('every route for every role', () => {
   const id = randomUUID();
@@ -213,13 +214,13 @@ describe('staff permissions', () => {
     }
     const list = async (viewer) => Object.fromEntries((await listStudents(db, await viewer.actor(), collegeId)).map((s) => [s.userId, s]));
     const seen = await list(staff);
-    expect(seen[student.userId]).toMatchObject({ phoneNumber: '+919876543210', result: { suggestsDirections: true, leading: ['Data Scientist'], closedAt: day(1).toISOString() } });
+    expect(seen[student.userId]).toMatchObject({ phoneNumber: expect.stringMatching(/^\+91\d{10}$/), result: { suggestsDirections: true, leading: ['Data Scientist'], closedAt: day(1).toISOString() } });
     expect(seen[waiting.userId]).not.toHaveProperty('result');
     expect(seen[waiting.userId]).not.toHaveProperty('phoneNumber');
     expect(JSON.stringify(seen)).not.toMatch(/q0|category|attemptId/);
     // A Super Admin sees them in every college, also of a student who still waits.
     const all = await list(boss);
-    for (const { userId } of [student, waiting]) expect(all[userId]).toMatchObject({ phoneNumber: '+919876543210', result: { leading: ['Data Scientist'] } });
+    for (const { userId } of [student, waiting]) expect(all[userId]).toMatchObject({ phoneNumber: expect.stringMatching(/^\+91\d{10}$/), result: { leading: ['Data Scientist'] } });
     expect(JSON.stringify(all)).not.toMatch(/q0|category/);
     await place(staff, collegeId, ['students.view']);
     expect((await list(staff))[student.userId]).not.toHaveProperty('result');
@@ -366,7 +367,7 @@ describe('a Super Admin manages staff and students', () => {
     expect((await save(alone, { unlistedCollegeName: 'Far Away College', acceptedVersion: TERMS_VERSION })).status).toBe(200);
     await patch(staff, studentRoute, waiting.userId, { decision: 'reject' });
     const seen = Object.fromEntries((await listOtherStudents(db, await boss.actor())).map((s) => [s.userId, s]));
-    expect(seen[alone.userId]).toMatchObject({ unlistedCollegeName: 'Far Away College', phoneNumber: '+919876543210', result: null });
+    expect(seen[alone.userId]).toMatchObject({ unlistedCollegeName: 'Far Away College', phoneNumber: expect.stringMatching(/^\+91\d{10}$/), result: null });
     expect(seen[waiting.userId]).toMatchObject({ collegeStatus: 'rejected', collegeName: expect.any(String) });
     expect(Object.values(seen).filter(({ collegeStatus }) => ['approved', 'pending'].includes(collegeStatus))).toEqual([]);
     expect(await listOtherStudents(db, await staff.actor())).toEqual([]);
@@ -413,8 +414,8 @@ describe('a Super Admin manages staff and students', () => {
     expect((await remove(boss, staff)).status).toBe(200);
     expect(await lastAudit()).toMatchObject({ action: 'user.remove', actorUserId: boss.userId, targetUserId: staff.userId, collegeId, details: { role: 'staff' } });
     expect((await listStaff(db)).map(({ userId }) => userId)).not.toContain(staff.userId);
-    // The login still exists, but it opens only the form for new students.
-    expect(destinationOf(await staff.actor())).toBe('/onboarding');
+    // The login still exists, but a password opens nothing without a role.
+    expect(problemOf(await staff.actor())).toBe('CODE_ONLY');
     expect((await patch(staff, studentRoute, student.userId, { decision: 'reject' })).status).toBe(403);
     expect((await remove(boss, staff)).status).toBe(404);
 
@@ -456,7 +457,7 @@ describe('Super Admins', () => {
     expect((await listInvitations(db)).find((row) => row.id === id)).toMatchObject({ email, role: 'super_admin', collegeName: null });
 
     const who = browser();
-    await act(who, 'sign-up', { name: 'New Admin', email, password });
+    await act(who, 'sign-up', { name: 'New Admin', email, password, token: tokenOf(link) });
     await act(who, 'verify-email', { email, code: neon.codeFor(email) });
     expect((await who.send(acceptRoute.POST, { body: { token: tokenOf(link), password } })).body).toEqual({ role: 'super_admin' });
     const actor = await loadActor(db, who.headers());
@@ -483,7 +484,7 @@ describe('Super Admins', () => {
 
     expect((await remove(boss, other)).status).toBe(200);
     expect(await lastAudit()).toMatchObject({ action: 'user.remove', actorUserId: boss.userId, targetUserId: other.userId, details: { role: 'super_admin' } });
-    expect(destinationOf(await other.actor())).toBe('/onboarding');
+    expect(problemOf(await other.actor())).toBe('CODE_ONLY');
     expect((await inviteAdmin(other)).status).toBe(403);
     // The log still says who did what before.
     expect((await db.select().from(auditLog).where(eq(auditLog.id, made)))[0]).toMatchObject({ action: 'college.create', actorUserId: other.userId });
@@ -592,7 +593,7 @@ describe('the student profile', () => {
     const collegeId = await addCollege(db);
     expect(await save(who, { collegeId })).toMatchObject({ status: 403, code: 'CONSENT_REQUIRED' });
     expect(await profileOf(who.userId)).toBeUndefined();
-    expect(await save(who, { collegeId, acceptedVersion: TERMS_VERSION })).toMatchObject({ status: 200, body: { collegeStatus: 'pending' } });
+    expect(await save(who, { collegeId, phoneNumber: '+91 98765-43210', acceptedVersion: TERMS_VERSION })).toMatchObject({ status: 200, body: { collegeStatus: 'pending' } });
     expect(await profileOf(who.userId)).toMatchObject({ role: 'student', status: 'active', collegeId, collegeStatus: 'pending', permissions: [] });
     const [details] = await db.select().from(studentProfile).where(eq(studentProfile.userId, who.userId));
     expect(details).toMatchObject({ phoneNumber: '+919876543210' });
@@ -605,6 +606,21 @@ describe('the student profile', () => {
     const who = await newcomer();
     expect((await save(who, { unlistedCollegeName: 'My College', acceptedVersion: TERMS_VERSION, ...change })).status).toBe(400);
     expect(await profileOf(who.userId)).toBeUndefined();
+  });
+
+  it('one phone number belongs to one account, however it is written', async () => {
+    const [first, second] = [await newcomer(), await newcomer()];
+    const details = { unlistedCollegeName: 'My College', acceptedVersion: TERMS_VERSION };
+    expect((await save(first, { ...details, phoneNumber: '99887 76655' })).status).toBe(200);
+    expect(await save(second, { ...details, phoneNumber: '+91 99887-76655' })).toMatchObject({ status: 409, code: 'CONFLICT', body: { error: { message: expect.stringContaining('phone number') } } });
+    // Nothing of the refused profile is left.
+    expect(await profileOf(second.userId)).toBeUndefined();
+    expect((await save(second, details)).status).toBe(200);
+    // Someone's own number stays theirs, and a number that was given up is free again.
+    expect((await save(first, { unlistedCollegeName: 'My College', phoneNumber: '99887 76655', course: 'M.Tech' })).status).toBe(200);
+    expect((await save(second, { unlistedCollegeName: 'My College', phoneNumber: '99887 76655' })).status).toBe(409);
+    expect((await save(first, { unlistedCollegeName: 'My College' })).status).toBe(200);
+    expect((await save(second, { unlistedCollegeName: 'My College', phoneNumber: '99887 76655' })).status).toBe(200);
   });
 
   it('keeps the approval when other details change, and asks again after a change of college', async () => {
@@ -633,9 +649,9 @@ describe('invitations', () => {
   const accept = (who, token, pass = password) => who.send(acceptRoute.POST, { body: { token, password: pass } });
   const open = (token) => browser().send(openRoute.POST, { body: { token } });
   /** What the invitation page does for someone without an account. */
-  async function register(email, pass = password) {
+  async function register(email, token) {
     const who = browser();
-    await act(who, 'sign-up', { name: 'New Person', email, password: pass });
+    await act(who, 'sign-up', { name: 'New Person', email, password, token });
     await act(who, 'verify-email', { email, code: neon.codeFor(email) });
     return who;
   }
@@ -651,7 +667,7 @@ describe('invitations', () => {
     expect((await open(token)).body).toMatchObject({ email, role: 'staff', hasAccount: false });
     expect((await listInvitations(db)).filter((row) => row.email === email)).toMatchObject([{ permissions: ['students.approve'], expired: false }]);
 
-    const who = await register(email);
+    const who = await register(email, token);
     const reply = await accept(who, token);
     expect(reply).toMatchObject({ status: 200, body: { role: 'staff' } });
     expect(await loadActor(db, who.headers())).toMatchObject({ role: 'staff', collegeId, permissions: ['students.approve'] });
@@ -666,7 +682,7 @@ describe('invitations', () => {
     // What scripts/invite-super-admin.js does.
     const { link } = await createInvitation(db, { actor: null, input: parseInvitation({ name: 'First', email, role: 'super_admin' }) });
     expect(await lastAudit()).toMatchObject({ action: 'invitation.create', actorUserId: null, details: { role: 'super_admin' } });
-    const who = await register(email);
+    const who = await register(email, tokenOf(link));
     expect((await accept(who, tokenOf(link))).body).toEqual({ role: 'super_admin' });
     const collegeId = await addCollege(db);
     expect((await invite(who, { collegeId })).status).toBe(201);
@@ -678,7 +694,7 @@ describe('invitations', () => {
     const email = `${randomUUID()}@example.com`;
     const token = tokenOf((await invite(boss, { email, collegeId })).body.link);
     expect((await accept(browser(), token)).code).toBe('WRONG_PASSWORD');
-    await act(browser(), 'sign-up', { name: 'New Person', email, password });
+    await act(browser(), 'sign-up', { name: 'New Person', email, password, token });
     expect((await accept(browser(), token)).code).toBe('EMAIL_NOT_VERIFIED');
     // Someone else with an account of their own cannot use the link either.
     const stranger = await person({ role: null });
@@ -689,10 +705,10 @@ describe('invitations', () => {
   it('is safe when someone else registered the invited email first', async () => {
     const collegeId = await addCollege(db);
     const email = `${randomUUID()}@example.com`;
-    await act(browser(), 'sign-up', { name: 'Attacker', email, password: 'password of the attacker' });
+    await neon.direct('sign-up/email', { name: 'Attacker', email, password: 'password of the attacker' });
     const token = tokenOf((await invite(boss, { email, collegeId, permissions: ['students.view'] })).body.link);
     // The invited person registers "again" and confirms the email with a code that only they receive.
-    const invited = await register(email);
+    const invited = await register(email, token);
     await act(invited, 'send-code', { email });
     await act(invited, 'verify-email', { email, code: neon.codeFor(email) });
     // The account still has the first password, so the role is not given.
@@ -735,7 +751,7 @@ describe('invitations', () => {
     const collegeId = await addCollege(db);
     const email = `${randomUUID()}@example.com`;
     const token = tokenOf((await invite(boss, { email, collegeId })).body.link);
-    await register(email);
+    await register(email, token);
     const replies = await Promise.all([accept(browser(), token), accept(browser(), token)]);
     expect(replies.map((r) => r.status).sort()).toEqual([200, 410]);
   });

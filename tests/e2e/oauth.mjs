@@ -17,7 +17,7 @@ import { PERMISSION_IDS } from '../../src/lib/roles.js';
 import { college, neonAccount, neonSession, neonUser, studentProfile, userProfile } from '../../src/server/db/schema/index.js';
 import { createInvitation } from '../../src/server/people/invitations.js';
 import { parseInvitation } from '../../src/server/people/requests.js';
-import { browser, check, close, collegeIds, db, deletePeople, emails, finish, isOwnApp, logIn, newCollegeName, newPassword, ok, SITE, toProvider, where } from './live.mjs';
+import { atNeon, browser, check, close, collegeIds, db, deletePeople, emails, finish, isOwnApp, logIn, newCollegeName, newPassword, ok, SITE, toProvider, where } from './live.mjs';
 
 const [provider] = process.argv.slice(2);
 const NAME = { google: 'Google', github: 'GitHub' }[provider];
@@ -70,6 +70,11 @@ if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (await usersNow()).length) {
 emails.push(email);
 /** This program as the same person: a browser of its own that logs in with a password. */
 const me = { ...browser(), email, password: newPassword() };
+/** As a student: with a code, which the person reads from the email. */
+async function codeLogIn() {
+  ok(await me.act('send-login-code', { email }));
+  ok(await me.act('sign-in-code', { email, code: await askCode() }));
+}
 const both = ['credential', provider].sort();
 let id;
 
@@ -82,7 +87,7 @@ try {
   });
 
   await step('an email that a stranger registered, but never confirmed, is not joined', async () => {
-    ok(await me.act('sign-up', { name: 'Dummy Stranger', email, password: me.password }));
+    assert.equal((await atNeon('sign-up/email', { name: 'Dummy Stranger', email, password: me.password })).status, 200);
     say(`Open ${SITE}/login in a private window. Choose ${NAME} and log in as ${email}.\n    Ignore the email with a code. You should come back to the login page with a message.`);
     await sees('Do you see "This email already has an account"?');
     const [user] = await usersNow();
@@ -118,15 +123,17 @@ try {
     ok(await me.act('reset-password', { email, code: await askCode(), password: me.password }));
     assert.deepEqual(await sessionsOf(id), [], 'a new password ends every session');
     await logIn(me);
+    assert.equal(await where(me, '/dashboard'), '/account', 'a password does not open a student account');
+    await codeLogIn();
     assert.equal(await where(me, '/dashboard'), 200);
     assert.deepEqual([(await usersNow()).map((user) => user.id), await loginsOf(id)], [[id], both]);
   });
 
-  await step(`unlinking: ${NAME} is removed, every session ends, the password still works`, async () => {
+  await step(`unlinking: ${NAME} is removed, every session ends, a code still works`, async () => {
     ok(await me.act('remove-logins'));
     assert.deepEqual([await loginsOf(id), await sessionsOf(id)], [['credential'], []]);
     assert.equal(await where(me, '/dashboard'), '/login');
-    await logIn(me);
+    await codeLogIn();
     assert.equal(await where(me, '/dashboard'), 200);
   });
 
@@ -134,14 +141,14 @@ try {
     say(`Log in with ${NAME} once more. Reload ${SITE}/login first.`);
     assert.equal(await waitForLogin(await sessionsOf(id)), id);
     assert.deepEqual([(await usersNow()).length, await loginsOf(id)], [1, both]);
-    await sees('Do you see your dashboard?');
+    await sees('Do you see "Use a code to log in"? This account has a password now, so it opens only with a code.');
   });
 
   await step(`an administrator cannot use ${NAME}`, async () => {
     await deletePeople([email]);
     const { link } = await createInvitation(db, { actor: null, input: parseInvitation({ role: 'super_admin', name: 'Dummy Super Admin', email }) });
     me.password = newPassword();
-    ok(await me.act('sign-up', { name: 'Dummy Super Admin', email, password: me.password }));
+    ok(await me.act('sign-up', { name: 'Dummy Super Admin', email, password: me.password, token: link.split('#')[1] }));
     ok(await me.act('verify-email', { email, code: await askCode() }));
     assert.equal(ok(await me.send('POST', '/api/invitations/accept', { token: link.split('#')[1], password: me.password })).role, 'super_admin');
     assert.equal(await where(me, '/admin'), 200);

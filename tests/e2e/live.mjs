@@ -7,7 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { exec } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomInt } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { promisify } from 'node:util';
 import { inArray } from 'drizzle-orm';
@@ -108,7 +108,8 @@ export async function where(who, path) {
 export const ok = (reply) => (assert(reply.status < 300, `${reply.status} ${reply.code}`), reply.json);
 export const newPassword = () => randomBytes(12).toString('base64url');
 export const newCollegeName = () => `Dummy College ${randomBytes(3).toString('hex')}`;
-export const DETAILS = { name: 'Dummy Student', phoneNumber: '98765 43210', course: 'B.Tech', department: 'Computer Science', yearOfStudy: 2, graduationYear: 2028, acceptedVersion: TERMS_VERSION };
+/** The phone number is not here, because each account needs its own: see newPerson(). */
+export const DETAILS = { name: 'Dummy Student', course: 'B.Tech', department: 'Computer Science', yearOfStudy: 2, graduationYear: 2028, acceptedVersion: TERMS_VERSION };
 
 /** What cleanUp() deletes. Add an email or college here before creating it. */
 export const emails = [];
@@ -116,9 +117,19 @@ export const collegeIds = [];
 export async function newPerson() {
   const inbox = await openInbox();
   emails.push(inbox.address);
-  return { ...browser(), inbox, email: inbox.address, password: newPassword() };
+  return { ...browser(), inbox, email: inbox.address, password: newPassword(), phone: `+919${String(randomInt(1e9)).padStart(9, '0')}` };
 }
-/** Creates the account and confirms the email. Returns the subject of the email. This is not a login yet. */
+/** A student's login, which also creates the account. Returns the reply, and the subject of the email. */
+export async function logInWithCode(who) {
+  ok(await who.act('send-login-code', { email: who.email }));
+  const { code, subject } = await who.inbox.nextCode();
+  const reply = await who.act('sign-in-code', { email: who.email, code });
+  ok(reply);
+  return { reply, subject, code };
+}
+/** What anyone on the internet can do at Neon directly, without our site. */
+export const atNeon = (path, body) => fetch(`${process.env.NEON_AUTH_BASE_URL}/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', origin: SITE }, body: JSON.stringify(body) });
+/** For invited people. Creates the account with a password and confirms the email. Returns the subject of the email. This is not a login yet. */
 export async function register(who, name = 'Dummy Person', token) {
   ok(await who.act('sign-up', { name, email: who.email, password: who.password, token }));
   const { code, subject } = await who.inbox.nextCode();

@@ -14,21 +14,30 @@ import {
   UnfinishedLogin,
 } from '@/src/components/AuthForm';
 import { BrandMark } from '@/src/components/BrandMark';
-import { EmailCodeStep } from '@/src/components/EmailCodeStep';
+import { CODE_LOGIN, EmailCodeStep } from '@/src/components/EmailCodeStep';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
-import { logIn, logInWith } from '@/src/lib/auth-client';
+import { logIn, logInWith, sendLoginCode } from '@/src/lib/auth-client';
 import { useAuthAction } from '@/src/lib/useAuthAction';
 import { useUnfinishedLogin } from '@/src/lib/useUnfinishedLogin';
 
 // The server sends each signed-in person on from here to the page for their role.
 const DESTINATION = '/login';
 
-/** The one login page for students, staff and Super Admins. */
+/** The one login page. Students get a code by email. Staff and Super Admins switch to the password. */
 export const LoginPage = ({ firstMessage, cancelled }) => {
   const unfinished = useUnfinishedLogin({ cancelled, explained: firstMessage !== null });
   // The email and password of someone who still has to confirm the email address. Kept in memory only.
   const [unverified, setUnverified] = useState(null);
+  const [withPassword, setWithPassword] = useState(false);
+  // Where the login code went.
+  const [codeSentTo, setCodeSentTo] = useState(null);
   const { run, pending, error, clearError } = useAuthAction(async ({ provider, ...credentials }) => {
+    if (!provider && !withPassword) {
+      const refusal = await sendLoginCode(credentials);
+      if (refusal) return refusal.message;
+      setCodeSentTo(credentials.email.trim());
+      return false;
+    }
     const problem = await (provider ? logInWith(provider) : logIn(credentials));
     if (problem?.code === 'EMAIL_NOT_VERIFIED') setUnverified(credentials);
     else if (problem) return problem.message;
@@ -37,8 +46,9 @@ export const LoginPage = ({ firstMessage, cancelled }) => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    run(readCredentials(e.currentTarget));
+    run(withPassword ? readCredentials(e.currentTarget) : { email: e.currentTarget.elements.email.value });
   };
+  const waitsForCode = Boolean(unverified || codeSentTo);
   const describedBy = error.message ? 'form-error' : undefined;
 
   return (
@@ -53,20 +63,29 @@ export const LoginPage = ({ firstMessage, cancelled }) => {
         <section className="w-full max-w-md mx-auto my-auto py-4 lg:py-1 flex flex-col gap-3.5 lg:gap-[clamp(12px,1.8dvh,18px)]">
           <div className="flex flex-col gap-1.5">
             <h1 className="font-display text-[28px] leading-[1.15] sm:text-[32px] lg:text-[clamp(1.75rem,2.4vw,2.15rem)] text-light-on-surface dark:text-dark-on-surface">
-              {unverified ? 'Confirm your email' : 'Welcome Back'}
+              {unverified ? 'Confirm your email' : codeSentTo ? 'Check your email' : 'Welcome Back'}
             </h1>
-            {!unverified && (
+            {!waitsForCode && (
               <p className="font-body text-body-sm lg:text-[15px] lg:leading-snug text-light-on-surface-muted dark:text-dark-on-surface-muted">
                 Sign in to explore your career discovery journey.
               </p>
             )}
           </div>
 
-          {unfinished && !unverified && !error.message && <UnfinishedLogin />}
+          {unfinished && !waitsForCode && !error.message && <UnfinishedLogin />}
 
           {unverified && <EmailCodeStep email={unverified.email.trim()} destination={DESTINATION} onVerified={async () => (await logIn(unverified))?.message ?? null} />}
 
-          <form className={unverified ? 'hidden' : 'flex flex-col gap-3.5'} onSubmit={handleSubmit} noValidate>
+          {codeSentTo && (
+            <>
+              <EmailCodeStep email={codeSentTo} destination={DESTINATION} purpose={CODE_LOGIN} />
+              <button type="button" onClick={() => setCodeSentTo(null)} className={`${textLinkClass} self-center`}>
+                Use another email
+              </button>
+            </>
+          )}
+
+          <form className={waitsForCode ? 'hidden' : 'flex flex-col gap-3.5'} onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="email" className={labelClass}>
                 Email address
@@ -74,36 +93,46 @@ export const LoginPage = ({ firstMessage, cancelled }) => {
               <EmailInput onChange={clearError} aria-describedby={describedBy} />
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between gap-gutter-sm">
-                <label htmlFor="password" className={labelClass}>
-                  Password
-                </label>
-                <Link href="/forgot-password" className="font-label text-label-sm text-light-on-surface-muted dark:text-dark-on-surface-muted underline decoration-2 underline-offset-4 hover:text-light-primary-text dark:hover:text-dark-primary transition-colors duration-150">
-                  Forgot Password?
-                </Link>
+            {withPassword && (
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-gutter-sm">
+                  <label htmlFor="password" className={labelClass}>
+                    Password
+                  </label>
+                  <Link href="/forgot-password" className="font-label text-label-sm text-light-on-surface-muted dark:text-dark-on-surface-muted underline decoration-2 underline-offset-4 hover:text-light-primary-text dark:hover:text-dark-primary transition-colors duration-150">
+                    Forgot Password?
+                  </Link>
+                </div>
+                <PasswordInput
+                  onChange={clearError}
+                  placeholder="Enter your password"
+                  autoComplete="current-password"
+                  aria-describedby={describedBy}
+                />
               </div>
-              <PasswordInput
-                onChange={clearError}
-                placeholder="Enter your password"
-                autoComplete="current-password"
-                aria-describedby={describedBy}
-              />
-            </div>
+            )}
 
             <FormError error={error} />
 
             <div className="pt-1.5">
-              <SubmitButton pending={pending} label="Login" pendingLabel="Logging in…" />
+              <SubmitButton pending={pending} label={withPassword ? 'Login' : 'Send me a code'} pendingLabel={withPassword ? 'Logging in…' : 'Sending…'} />
             </div>
           </form>
 
-          {!unverified && (
+          {!waitsForCode && (
             <>
-              <SocialButtons pending={pending} onChoose={(provider) => run({ provider })} />
-              <p className="font-body text-[12.5px] leading-tight text-center text-light-on-surface-muted dark:text-dark-on-surface-muted">
-                Google and GitHub are for students. Staff use their email and password.
-              </p>
+              {!withPassword && <SocialButtons pending={pending} onChoose={(provider) => run({ provider })} />}
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  clearError();
+                  setWithPassword(!withPassword);
+                }}
+                className={`${textLinkClass} self-center`}
+              >
+                {withPassword ? 'Student? Log in with a code' : 'Staff? Log in with your password'}
+              </button>
               <p className="font-body text-body-sm text-center text-light-on-surface-muted dark:text-dark-on-surface-muted">
                 New to Career Compass?
                 <Link href="/signup" className={`${textLinkClass} ml-1.5`}>

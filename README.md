@@ -63,11 +63,11 @@ Neon Auth confirms who a person is. The application decides on every request wha
 
 | Role | Gets an account by | Can |
 |---|---|---|
-| Student | registering with email, Google or GitHub | use their own profile, surveys and results |
+| Student | a code sent to their email, Google or GitHub | use their own profile, surveys and results |
 | Staff | invitation from a Super Admin | see and approve students and see results in one college, as permitted; never individual answers |
 | Super Admin | invitation from another Super Admin | manage colleges, staff, students and settings |
 
-Staff and Super Admins log in with email and password only.
+Students have no passwords. Staff and Super Admins log in with email and password only.
 
 ## Local setup
 
@@ -126,6 +126,18 @@ Check which branch `.env.local` names before migrating. Never edit a migration t
 | `npm run test:e2e`, `npm run test:e2e:survey` | checks against the real Neon development branch; see the [maintainer guide](docs/maintainer-guide.md#checks-against-the-real-neon) |
 
 The checks against Neon refuse any branch other than `dev`. If your Neon CLI uses several accounts, set `NEON_PROFILE` first.
+
+## Hosting on AWS Amplify
+
+Use the current AWS Amplify, not the older "Amplify Hosting", whose guide covers Next.js only up to version 15. `amplify.jsonc` holds the build settings.
+
+1. Create a production branch in Neon, turn on Neon Auth for it, and add the address of the site to its trusted domains.
+   In Neon Auth, email verification must use a **code**, not a link, and be sent at sign-up and at login. Sign-up must stay enabled. Turn off organizations, magic links, phone login and "Allow Localhost": the application does not use them.
+2. Set `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` and `APP_URL` in Amplify. `APP_URL` must be the exact public address, or every login and every change is refused. Leave `ASSESSMENT_MODE` empty.
+3. Apply the migrations to that Neon branch with `npm run db:migrate`, from a computer whose `.env.local` names it.
+4. Deploy, then create the first Super Admin as in step 6 above.
+
+One address gets at most three emails a minute, counted by each running copy of the application for itself. Login attempts have no limit. Add a rate limit in front of the application, for example with AWS WAF, before the site is public.
 
 ## Before students can use it
 

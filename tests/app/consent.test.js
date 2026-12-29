@@ -20,7 +20,7 @@ import { createInvitation } from '../../src/server/people/invitations.js';
 import { parseInvitation } from '../../src/server/people/requests.js';
 import { browser } from './browser.js';
 import { NEON_TABLES, startNeonAuth } from './fake-neon-auth.js';
-import { ACCEPTED, addCollege, addRelease, addUser, begin, createDatabase, databaseError, DAY, day } from './helpers.js';
+import { ACCEPTED, addCollege, addRelease, addUser, begin, createDatabase, databaseError, DAY, day, newPhone } from './helpers.js';
 
 const OLD = 'draft-2026-12-27';
 let client;
@@ -42,17 +42,18 @@ const password = 'correct horse battery';
 /** Someone who is logged in. */
 async function person(values) {
   const userId = await addUser(db, values);
-  await neon.addLogin(userId, { password });
-  const who = browser(await neon.cookieFor(userId));
+  const isStaff = ['staff', 'super_admin'].includes(values?.role);
+  if (isStaff) await neon.addLogin(userId, { password });
+  const who = browser(await neon.cookieFor(userId, { kind: isStaff ? 'password' : 'code' }));
   return {
     ...who, userId,
     start: (body = { acknowledged: true }) => who.send(assessmentRoute.POST, { body }),
     accept: (body = { version: TERMS_VERSION }, more) => who.send(consentRoute.POST, { body, ...more }),
-    save: (body) => who.send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, ...body } }),
+    save: (body) => who.send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, phoneNumber: newPhone(), ...body } }),
     attempts: async () => (await who.send(attemptsRoute.GET, { method: 'GET' })).body.attempts,
   };
 }
-const DETAILS = { name: 'Test Person', phoneNumber: '+91 98765-43210', unlistedCollegeName: 'My College', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030 };
+const DETAILS = { name: 'Test Person', unlistedCollegeName: 'My College', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030 };
 const consents = (userId) => db.select().from(studentConsent).where(eq(studentConsent.userId, userId)).orderBy(asc(studentConsent.acceptedAt));
 const attemptsOf = (userId) => db.select().from(assessmentAttempt).where(eq(assessmentAttempt.userId, userId)).orderBy(asc(assessmentAttempt.attemptNumber));
 /** Makes it look as if this student had begun the survey, and accepted only the old notice, before the notice changed. */
@@ -266,9 +267,16 @@ describe('registration of real students', () => {
     const account = { name: 'New Student', email: `${randomUUID()}@example.com`, password };
     expect(await act(browser(), 'sign-up', account)).toMatchObject(closed);
     for (const provider of ['google', 'github']) expect(await act(browser(), 'social', { provider })).toMatchObject(closed);
+    // A code login cannot create an account either, and an unknown email gets the same answers as a known one.
+    expect(await act(browser(), 'send-login-code', { email: account.email })).toMatchObject({ status: 200, body: {} });
+    expect(await act(browser(), 'sign-in-code', { email: account.email, code: '123456' })).toMatchObject({ status: 400, code: 'INVALID_OTP' });
     expect(neon.sent).toHaveLength(sent);
     expect(await newcomer.save({ acceptedVersion: TERMS_VERSION })).toMatchObject(closed);
     expect(await db.select().from(userProfile).where(eq(userProfile.userId, newcomer.userId))).toEqual([]);
+    const [{ email }] = await db.select().from(neonUser).where(eq(neonUser.id, existing.userId));
+    const who = browser();
+    expect(await act(who, 'send-login-code', { email })).toMatchObject({ status: 200, body: {} });
+    expect((await act(who, 'sign-in-code', { email, code: neon.codeFor(email) })).status).toBe(200);
     expect(await existing.accept()).toMatchObject(closed);
     expect(await consents(existing.userId)).toHaveLength(1);
   });

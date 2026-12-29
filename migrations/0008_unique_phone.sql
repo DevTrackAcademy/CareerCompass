@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "student_profile_phone_idx" ON "student_profile" USING btree ("phone_number");

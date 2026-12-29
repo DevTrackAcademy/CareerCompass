@@ -66,7 +66,7 @@ Neon Auth proves who someone is: passwords, email codes, sessions, Google and Gi
 
 | Role | How they get an account | What they can do |
 |---|---|---|
-| Student | register with email, Google or GitHub, then complete the profile | own profile, surveys and results |
+| Student | log in with a code sent to their email, or with Google or GitHub, then complete the profile | own profile, surveys and results |
 | Staff | invitation from a Super Admin | what the Super Admin allows, in one college: see students, approve them, see their results; never single answers |
 | Super Admin | invitation from another Super Admin | everything on `/admin`: colleges, staff, other Super Admins, and the students and results of every college |
 
@@ -78,13 +78,15 @@ All Super Admins are equal. They invite, suspend, reinstate and remove each othe
 
 A Super Admin can open the single answers of a student. The server first writes an entry in `audit_log` with the Super Admin, the student and the time, and shows nothing if that fails. All changes to people, colleges, invitations and the time between surveys are in the same log. The reason for an exception is not: it is kept beside the exception and is deleted with the account. It still says who did what after that person was removed. Only deleting the login clears it.
 
-Everyone logs in at `/login`, and the server then opens the page for their role. Students may use email and password, Google or GitHub. An account is found by its confirmed email address, so all three open the same account. Staff and Super Admins may use only email and password: `access.js` refuses every session that did not begin with a password login on this site, and every account that has a Google or GitHub login.
+Everyone logs in at `/login`, and the server then opens the page for their role. Students get a code by email, or use Google or GitHub. The first login creates the account. An account is found by its confirmed email address, so all three open the same account.
+
+**Students have no passwords.** Anyone can register someone else's email at Neon directly, with a password of their own. Neon refused such a password after the owner's first login with a code (29 December 2026, `npm run test:e2e`), but the application does not rely on that: `problemOf` in `access.js` opens an account that has a password, and is not staff, only after a login with a code on this site. This also applies to a removed staff member. Staff and Super Admins may use only email and password: `access.js` refuses every session that did not begin with a password login on this site, and every account that has a Google or GitHub login.
 
 **How long a login lasts:** seven days, and Neon Auth starts them again when the login is used more than a day after the last start. Two kinds are short and never get longer: a login without "remember me" (24 hours; our login page does not offer it) and a session that a Neon administrator opens as someone else (one hour). Neon marks a short login only with a cookie, and the session functions of `@neon/auth` 0.10.0 leave that cookie out. So `askNeon` in `src/server/auth.js` asks Neon itself. After an update of `@neon/auth`, run `npm run test:e2e`, which checks both kinds.
 
 GitHub works only with your own GitHub app. Google also works with Neon's shared one, but then a visitor who presses "Cancel" at Google ends on a page of Neon and must use the Back button. With your own Google app the visitor returns to `/login` with a clear message.
 
-Phone numbers are only a profile field. They are not verified and cannot be used to log in.
+Phone numbers are only a profile field. They are not verified and cannot be used to log in. One number belongs to one account; the database refuses a second one. Because nobody checks the number, a student can enter a wrong one and so block its owner. The owner sees a message, and the other student must correct it.
 
 ## The standalone engine demonstration
 

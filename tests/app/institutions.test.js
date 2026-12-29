@@ -9,7 +9,7 @@ import { TERMS_VERSION } from '../../src/server/people/consent.js';
 import { listStudents } from '../../src/server/people/people.js';
 import { browser } from './browser.js';
 import { startNeonAuth } from './fake-neon-auth.js';
-import { addCollege, addUser, createDatabase } from './helpers.js';
+import { addCollege, addUser, createDatabase, newPhone } from './helpers.js';
 
 const search = (text, colleges = []) => findChoices(allChoices(colleges), text).map(({ name }) => name);
 
@@ -81,10 +81,10 @@ describe('a choice', () => {
     delete globalThis.__devtrackDb;
     await client.close();
   });
-  const DETAILS = { name: 'Test Person', phoneNumber: '+91 98765-43210', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030, acceptedVersion: TERMS_VERSION };
+  const DETAILS = { name: 'Test Person', course: 'B.Tech', department: 'CSE', yearOfStudy: 1, graduationYear: 2030, acceptedVersion: TERMS_VERSION };
   async function register(choice) {
     const userId = await addUser(db, { role: null });
-    const reply = await browser(await neon.cookieFor(userId)).send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, ...choice } });
+    const reply = await browser(await neon.cookieFor(userId)).send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, phoneNumber: newPhone(), ...choice } });
     const [profile] = await db.select().from(userProfile).where(eq(userProfile.userId, userId));
     const [details] = await db.select().from(studentProfile).where(eq(studentProfile.userId, userId));
     return { userId, reply, profile, details };

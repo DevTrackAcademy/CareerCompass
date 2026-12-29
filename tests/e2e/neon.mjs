@@ -27,7 +27,7 @@ import { createInvitation } from '../../src/server/people/invitations.js';
 import { changeCooldown, grantException, revokeException } from '../../src/server/people/people.js';
 import { parseInvitation } from '../../src/server/people/requests.js';
 import { addRelease, begin, createDatabase, databaseError, DAY, day, RESULT } from '../app/helpers.js';
-import { accept, check, db, DETAILS, finish, logIn, newCollegeName, newPerson, ok, register, SITE, where } from './live.mjs';
+import { accept, check, db, DETAILS, finish, logInWithCode, newCollegeName, newPerson, ok, SITE, where } from './live.mjs';
 
 /** A survey that is not completed takes no feedback: neither the API nor the page, and nothing is saved. */
 async function takesNoFeedback(who, attemptId, status, code, title) {
@@ -100,17 +100,16 @@ const OLD_VERSION = 'draft-2026-12-27';
  */
 async function student({ old = false, profile = true } = {}) {
   const who = await newPerson();
-  await register(who, 'Dummy Student');
-  await logIn(who);
+  await logInWithCode(who);
   const [{ id }] = await db.select({ id: neonUser.id }).from(neonUser).where(eq(neonUser.email, who.email));
   if (old) {
     const { course, department, yearOfStudy, graduationYear } = DETAILS;
     await db.transaction(async (tx) => {
       await tx.insert(userProfile).values({ userId: id, role: 'student' });
-      await tx.insert(studentProfile).values({ userId: id, phoneNumber: '+919876543210', course, department, yearOfStudy, graduationYear, unlistedCollegeName: 'Dummy College' });
+      await tx.insert(studentProfile).values({ userId: id, phoneNumber: who.phone, course, department, yearOfStudy, graduationYear, unlistedCollegeName: 'Dummy College' });
       await tx.insert(studentConsent).values({ userId: id, termsVersion: OLD_VERSION, acceptedAt: new Date('2026-12-27T12:00:00Z') });
     });
-  } else if (profile) ok(await who.send('PUT', '/api/profile', { ...DETAILS, unlistedCollegeName: 'Dummy College' }));
+  } else if (profile) ok(await who.send('PUT', '/api/profile', { ...DETAILS, phoneNumber: who.phone, unlistedCollegeName: 'Dummy College' }));
   return {
     ...who, id,
     api: (method, path, body) => who.send(method, `/api${path}`, body),
@@ -323,7 +322,7 @@ try {
       ({ session } = ok(await who.api('POST', path, { position: 4, itemId: session.question.itemId, status: 'skipped' })));
       ok(await who.act('sign-out'));
       assert.equal((await who.api('GET', `/attempts/${attemptId}`)).status, 401);
-      await logIn(who);
+      await logInWithCode(who);
       const resumed = ok(await who.api('GET', '/assessment')).activeAttempt;
       assert.deepEqual([resumed.attemptId, resumed.session.question], [attemptId, session.question]);
       assert((await who.page(`/survey/${attemptId}`)).includes(`>${inHtml(session.question.text)}<`));
@@ -509,7 +508,7 @@ try {
       const who = waiting;
       // A name from the list of institutions is only a line in the profile.
       const { label, name } = INSTITUTIONS.at(-1);
-      ok(await who.api('PUT', '/profile', { ...DETAILS, unlistedCollegeName: label }));
+      ok(await who.api('PUT', '/profile', { ...DETAILS, phoneNumber: who.phone, unlistedCollegeName: label }));
       const [{ collegeId, collegeStatus }] = await db.select().from(userProfile).where(eq(userProfile.userId, who.id));
       assert.deepEqual([collegeId, collegeStatus, await db.select().from(college).where(eq(college.name, name))], [null, null, []]);
       assert((await who.page('/profile')).includes(inHtml(label)));
@@ -703,7 +702,7 @@ try {
       assert.equal(await users(email), 0);
       for (const provider of ['google', 'github']) closed(await invited.act('social', { provider }));
       assert((await invited.open('/signup')).text.includes('Student accounts are not open yet'));
-      closed(await unfinished.api('PUT', '/profile', { ...DETAILS, unlistedCollegeName: 'Dummy College' }));
+      closed(await unfinished.api('PUT', '/profile', { ...DETAILS, phoneNumber: unfinished.phone, unlistedCollegeName: 'Dummy College' }));
       assert((await unfinished.page('/onboarding')).includes('Student accounts are not open yet'));
       assert.equal((await db.select().from(userProfile).where(eq(userProfile.userId, unfinished.id))).length, 0);
       const { link } = await createInvitation(db, { actor: null, input: parseInvitation({ role: 'super_admin', name: 'Dummy Super Admin', email }) });

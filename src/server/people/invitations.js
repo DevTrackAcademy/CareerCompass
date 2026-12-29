@@ -6,7 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { LIST_LIMIT } from '../../lib/roles.js';
 import { ServiceError } from '../../v2/server/assessmentService.ts';
-import { appOrigin, callNeonAuth, passwordNote } from '../auth.js';
+import { appOrigin, callNeonAuth, loginNote } from '../auth.js';
 import { college, invitation, neonUser, userProfile } from '../db/schema/index.js';
 import { isDuplicate, notFound, record } from './people.js';
 
@@ -99,5 +99,5 @@ export async function acceptInvitation(db, { request, input: { token, password }
     if (!created) throw refuse('CONFLICT', 'This email already has a DevTrack account.');
     await record(tx, { userId: person.id }, 'invitation.accept', { collegeId, targetUserId: person.id, details: { invitationId: invited.id, role } });
   });
-  return { role: invited.role, cookies: [...login.cookies, passwordNote(login.data.token)] };
+  return { role: invited.role, cookies: [...login.cookies, loginNote('password', login.data.token)] };
 }

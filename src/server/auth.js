@@ -18,13 +18,15 @@ export function appOrigin() {
 }
 
 const WAIT_MS = 10_000;
+// proxy.js asks for the session, and Amplify stops it after 10 seconds. This leaves time to answer.
+const SESSION_WAIT_MS = 5_000;
 /** `code` makes db/retry.js treat it like a database that is briefly unreachable. */
 const unavailable = () => Object.assign(new Error('Neon Auth did not answer.'), { code: 'NETWORK_ERROR' });
 
-async function withinTime(promise) {
+async function withinTime(promise, waitMs) {
   let timer;
   try {
-    return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(unavailable()), WAIT_MS); })]);
+    return await Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(unavailable()), waitMs); })]);
   } finally {
     clearTimeout(timer);
   }
@@ -40,13 +42,13 @@ const log = { error: say('error'), warn: say('warn'), info() {}, debug() {} };
  * SDK's own session functions (handleAuthProxyRequest, middleware) leave that cookie out, so every short session became a
  * seven-day one, and they also drop the renewed cookie of a normal session. That is why they are not used here.
  */
-async function askNeon(headers, path, { query = '', body } = {}) {
+async function askNeon(headers, path, { query = '', body, waitMs = WAIT_MS } = {}) {
   const { baseUrl } = authConfig();
   const sent = new Headers({ origin: appOrigin() });
   if (body) sent.set('content-type', 'application/json');
   for (const name of ['cookie', 'user-agent']) if (headers.get(name)) sent.set(name, headers.get(name));
   const request = new Request(`${appOrigin()}/${query}`, { method: body ? 'POST' : 'GET', headers: sent, body: body && JSON.stringify(body) });
-  const response = await withinTime(handleAuthRequest(baseUrl, request, path, log));
+  const response = await withinTime(handleAuthRequest(baseUrl, request, path, log), waitMs);
   if (response.status >= 500) throw unavailable();
   // Neon writes its cookies for other sites. Ours are only for this one.
   const cookies = response.headers.getSetCookie().flatMap(parseSetCookies).map((cookie) => ({ ...cookie, secure: true, sameSite: 'lax', partitioned: undefined }));
@@ -85,7 +87,7 @@ async function readCopy(headers) {
 }
 
 async function askForSession(headers, query) {
-  const { status, data, cookies } = await askNeon(headers, 'get-session', { query });
+  const { status, data, cookies } = await askNeon(headers, 'get-session', { query, waitMs: SESSION_WAIT_MS });
   if (status === 429) throw unavailable();
   return { found: data?.session && data.user ? data : null, cookies };
 }
@@ -113,21 +115,23 @@ export async function renewSession(headers) {
   return { signedIn: true, headers: changeCookies(headers, { [COPY]: copy.value }), cookies: [...cookies.map(serializeSetCookie), copy.cookie] };
 }
 
-// Neon does not record how a session began. Staff and administrators may use only a password, so our server signs a note
-// for each password login. The note belongs to one session of Neon's and is worth nothing without it.
+// Neon does not record how a session began. Staff and administrators may use only a password, and a password never opens a
+// student account (see problemOf in access.js). So our server signs a note for each login with a password or an emailed
+// code. The note belongs to one session of Neon's and is worth nothing without it.
 const NOTE = '__Host-devtrack.password-login';
-const signNote = (token) => createHmac('sha256', authConfig().secret).update(`password-login:${token}`).digest('base64url');
+/** `kind` is "password" or "code". */
+const signNote = (kind, token) => createHmac('sha256', authConfig().secret).update(`${kind}-login:${token}`).digest('base64url');
 const noteCookie = (value, maxAge) => `${NOTE}=${value}; Max-Age=${maxAge}; Path=/; HttpOnly; Secure; SameSite=Lax`;
 
-/** The cookie to add to a password login. `token` is the session token in Neon's reply. 400 days: the session ends first. */
-export const passwordNote = (token) => noteCookie(signNote(token), 34_560_000);
-export const noPasswordNote = () => noteCookie('', 0);
+/** The cookie to add to a login of this kind. `token` is the session token in Neon's reply. 400 days: the session ends first. */
+export const loginNote = (kind, token) => noteCookie(signNote(kind, token), 34_560_000);
+export const noLoginNote = () => noteCookie('', 0);
 
-/** Whether this session began with an email and password on our site, and not with Google, GitHub or in another way. */
-export function beganWithPassword(headers, token) {
+/** Whether this session began on our site with a login of this kind, and not with Google, GitHub or in another way. */
+export function beganWith(headers, kind, token) {
   const pair = (headers.get('cookie') ?? '').split('; ').find((text) => text.startsWith(`${NOTE}=`));
   const given = Buffer.from(pair?.slice(NOTE.length + 1) ?? '');
-  const expected = Buffer.from(signNote(token));
+  const expected = Buffer.from(signNote(kind, token));
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 

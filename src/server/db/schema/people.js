@@ -51,7 +51,7 @@ export const userProfile = pgTable('user_profile', {
 /** Exists once the student has completed their profile. */
 export const studentProfile = pgTable('student_profile', {
   userId: uuid('user_id').primaryKey().references(() => userProfile.userId, { onDelete: 'cascade' }),
-  // As typed by the student. NOT verified and never used to log in. Phone codes would verify a number in Neon Auth.
+  // As typed by the student. NOT verified and never used to log in. One number belongs to one account only.
   phoneNumber: text('phone_number').notNull(),
   course: text('course').notNull(),
   department: text('department').notNull(),
@@ -62,6 +62,7 @@ export const studentProfile = pgTable('student_profile', {
   createdAt: created(),
   updatedAt: updated(),
 }, (t) => [
+  uniqueIndex('student_profile_phone_idx').on(t.phoneNumber),
   check('student_profile_phone_check', sql`${t.phoneNumber} ~ '^\\+[1-9][0-9]{7,14}$'`),
   check('student_profile_course_check', sql`char_length(${t.course}) between 2 and 100`),
   check('student_profile_department_check', sql`char_length(${t.department}) between 2 and 100`),

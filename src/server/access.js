@@ -5,7 +5,7 @@
  */
 import { and, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { homeOf } from '../lib/roles.js';
-import { beganWithPassword, readSession } from './auth.js';
+import { beganWith, readSession } from './auth.js';
 import { college, neonAccount, neonSession, neonUser, studentProfile, userProfile } from './db/schema/index.js';
 
 /**
@@ -35,6 +35,7 @@ export async function loadActor(db, headers) {
     collegeActive: sql`${college.status} = 'active'`,
     hasStudentProfile: sql`${studentProfile.userId} is not null`,
     otherLogins: sql`array(select a."providerId" from ${neonAccount} a where a."userId" = ${neonUser.id} and a."providerId" <> 'credential' order by 1)`,
+    hasPassword: sql`exists(select 1 from ${neonAccount} a where a."userId" = ${neonUser.id} and a."providerId" = 'credential')`,
   }).from(neonSession)
     .innerJoin(neonUser, eq(neonUser.id, neonSession.userId))
     .leftJoin(userProfile, eq(userProfile.userId, neonUser.id))
@@ -43,14 +44,18 @@ export async function loadActor(db, headers) {
     .where(and(eq(neonSession.id, session.sessionId), eq(neonSession.userId, session.userId), gt(neonSession.expiresAt, sql`now()`), isWithinItsHour));
   if (!row) return null;
   const { token, ...actor } = row;
-  return { ...actor, passwordLogin: beganWithPassword(headers, token) };
+  return { ...actor, passwordLogin: beganWith(headers, 'password', token), codeLogin: beganWith(headers, 'code', token) };
 }
 
 /** Why a signed-in person cannot go on, or null. The first reason counts. */
 export function problemOf(actor) {
   if (!actor.emailVerified) return 'EMAIL_NOT_VERIFIED';
+  if (actor.role && actor.status !== 'active') return 'SUSPENDED';
+  // Students have no passwords. Anyone can register someone else's email at Neon directly, with a password of their own.
+  // Neon refused that password after the owner's first login with a code (tests/e2e/auth.mjs), but we do not rely on it:
+  // an account with a password opens only with a code.
+  if ((!actor.role || actor.role === 'student') && actor.hasPassword && !actor.codeLogin) return 'CODE_ONLY';
   if (!actor.role) return 'PROFILE_INCOMPLETE';
-  if (actor.status !== 'active') return 'SUSPENDED';
   if (actor.role === 'student') return actor.hasStudentProfile ? null : 'PROFILE_INCOMPLETE';
   // Neon Auth cannot limit login methods per person, so a role with access to other people's data is checked here. Both
   // rules are needed: without the first, a Google session would work as soon as the Google login is removed.

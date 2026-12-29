@@ -6,44 +6,35 @@ import {
   EmailInput,
   FormError,
   labelClass,
-  NameInput,
-  PasswordInput,
-  readCredentials,
   SocialButtons,
   SubmitButton,
   textLinkClass,
   UnfinishedLogin,
 } from '@/src/components/AuthForm';
 import { BrandMark } from '@/src/components/BrandMark';
-import { EmailCodeStep } from '@/src/components/EmailCodeStep';
+import { CODE_LOGIN, EmailCodeStep } from '@/src/components/EmailCodeStep';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
-import { logIn, logInWith, register } from '@/src/lib/auth-client';
+import { logInWith, sendLoginCode } from '@/src/lib/auth-client';
 import { useAuthAction } from '@/src/lib/useAuthAction';
 import { useUnfinishedLogin } from '@/src/lib/useUnfinishedLogin';
 
 const DESTINATION = '/onboarding';
-const OTHER_PASSWORD = 'Your email is confirmed, but this email was already registered with another password. Please set a new one with "Forgot Password?" on the login page.';
 
+/** Only the email address is needed here. Neon creates the account with the first code, and the next page asks for the rest. */
 export const SignUpPage = () => {
   const unfinished = useUnfinishedLogin();
-  // What was typed, for the code step and the login after it. Kept in memory only.
-  const [registered, setRegistered] = useState(null);
-  const { run, pending, error, clearError } = useAuthAction(async ({ provider, ...account }) => {
-    const problem = await (provider ? logInWith(provider) : register(account));
+  // Where the code went.
+  const [codeSentTo, setCodeSentTo] = useState(null);
+  const { run, pending, error, clearError } = useAuthAction(async ({ provider, email }) => {
+    const problem = await (provider ? logInWith(provider) : sendLoginCode({ email }));
     if (problem) return problem.message;
-    if (!provider) setRegistered(account);
+    if (!provider) setCodeSentTo(email.trim());
     return false;
   }, DESTINATION);
-  const [pwValid, setPwValid] = useState(false);
 
-  const logInAfterCode = async () => {
-    const problem = await logIn(registered);
-    if (!problem) return null;
-    return problem.code === 'INVALID_EMAIL_OR_PASSWORD' ? OTHER_PASSWORD : problem.message;
-  };
   const handleSubmit = (e) => {
     e.preventDefault();
-    run({ name: e.currentTarget.elements.name.value, ...readCredentials(e.currentTarget) });
+    run({ email: e.currentTarget.elements.email.value });
   };
   const describedBy = error.message ? 'form-error' : undefined;
 
@@ -59,27 +50,27 @@ export const SignUpPage = () => {
         <section className="w-full max-w-md mx-auto my-auto py-3 lg:py-1 flex flex-col gap-3 lg:gap-[clamp(8px,1.4dvh,14px)]">
           <div className="flex flex-col gap-1">
             <h1 className="font-display text-[28px] leading-[1.15] sm:text-[32px] lg:text-[clamp(1.7rem,2.3vw,2.05rem)] text-light-on-surface dark:text-dark-on-surface">
-              {registered ? 'Confirm your email' : 'Your journey starts here.'}
+              {codeSentTo ? 'Check your email' : 'Your journey starts here.'}
             </h1>
-            {!registered && (
+            {!codeSentTo && (
               <p className="font-body text-body-sm lg:text-[14.5px] lg:leading-snug text-light-on-surface-muted dark:text-dark-on-surface-muted">
                 Create a free account to explore career paths and DevTrack roadmaps.
               </p>
             )}
           </div>
 
-          {unfinished && !registered && !error.message && <UnfinishedLogin />}
+          {unfinished && !codeSentTo && !error.message && <UnfinishedLogin />}
 
-          {registered && <EmailCodeStep email={registered.email.trim()} destination={DESTINATION} onVerified={logInAfterCode} />}
+          {codeSentTo && (
+            <>
+              <EmailCodeStep email={codeSentTo} destination={DESTINATION} purpose={CODE_LOGIN} />
+              <button type="button" onClick={() => setCodeSentTo(null)} className={`${textLinkClass} self-center`}>
+                Use another email
+              </button>
+            </>
+          )}
 
-          <form className={registered ? 'hidden' : 'flex flex-col gap-2.5 lg:gap-3'} onSubmit={handleSubmit} noValidate>
-            <div className="flex flex-col gap-1">
-              <label htmlFor="name" className={labelClass}>
-                Full Name
-              </label>
-              <NameInput onChange={clearError} aria-describedby={describedBy} />
-            </div>
-
+          <form className={codeSentTo ? 'hidden' : 'flex flex-col gap-2.5 lg:gap-3'} onSubmit={handleSubmit} noValidate>
             <div className="flex flex-col gap-1">
               <label htmlFor="email" className={labelClass}>
                 Email Address
@@ -87,48 +78,17 @@ export const SignUpPage = () => {
               <EmailInput onChange={clearError} aria-describedby={describedBy} />
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label htmlFor="password" className={labelClass}>
-                Password
-              </label>
-              <PasswordInput
-                onChange={(e) => {
-                  setPwValid(e.target.value.length >= 8);
-                  clearError();
-                }}
-                placeholder="At least 8 characters"
-                autoComplete="new-password"
-                minLength={8}
-                aria-describedby={describedBy ? `password-hint ${describedBy}` : 'password-hint'}
-              />
-              <div id="password-hint" className="flex items-center gap-1.5 pt-0.5">
-                <span
-                  className={`material-symbols-outlined text-[15px] transition-transform duration-150 ${
-                    pwValid
-                      ? 'scale-110 text-light-secondary dark:text-dark-secondary'
-                      : 'scale-100 text-light-on-surface-muted dark:text-dark-on-surface-muted'
-                  }`}
-                  aria-hidden="true"
-                >
-                  {pwValid ? 'check_circle' : 'radio_button_unchecked'}
-                </span>
-                <span className="font-body text-[12.5px] leading-tight text-light-on-surface-muted dark:text-dark-on-surface-muted">
-                  {pwValid ? 'Password length looks great' : 'Use 8 or more characters'}
-                </span>
-              </div>
-            </div>
-
             <FormError error={error} />
 
             <div className="pt-1">
-              <SubmitButton pending={pending} label="Create Account" pendingLabel="Creating account…" />
+              <SubmitButton pending={pending} label="Send me a code" pendingLabel="Sending…" />
             </div>
           </form>
 
-          {!registered && <SocialButtons pending={pending} onChoose={(provider) => run({ provider })} />}
+          {!codeSentTo && <SocialButtons pending={pending} onChoose={(provider) => run({ provider })} />}
 
           <p className="font-body text-body-sm text-center text-light-on-surface-muted dark:text-dark-on-surface-muted pt-0.5">
-            {registered ? 'No email? You may already have an account.' : 'Already have an account?'}
+            Already have an account?
             <Link href="/login" className={`${textLinkClass} ml-1.5`}>
               Login
             </Link>

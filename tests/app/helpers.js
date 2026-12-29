@@ -23,7 +23,10 @@ export async function createDatabase() {
   return { client, db };
 }
 
-const PROFILE = { phoneNumber: '+919876543210', course: 'B.Tech', department: 'Computer Science', yearOfStudy: 2, graduationYear: 2028 };
+/** One number belongs to one account only. */
+let phones = 9_000_000_000;
+export const newPhone = () => `+91${++phones}`;
+const PROFILE = { course: 'B.Tech', department: 'Computer Science', yearOfStudy: 2, graduationYear: 2028 };
 
 /**
  * Someone with a confirmed email and a role. `role: null` leaves out the profile, as right after registration. `consent`
@@ -34,7 +37,7 @@ export async function addUser(db, { name = 'Test Person', email, emailVerified =
   await db.insert(schema.neonUser).values({ id, name, email: email ?? `${id}@example.com`, emailVerified });
   if (role) await db.insert(schema.userProfile).values({ userId: id, role, ...(profile.collegeId && { collegeStatus: 'approved' }), ...profile });
   if (role === 'student') {
-    await db.insert(schema.studentProfile).values({ userId: id, ...PROFILE, ...details });
+    await db.insert(schema.studentProfile).values({ userId: id, phoneNumber: newPhone(), ...PROFILE, ...details });
     if (consent) await db.insert(schema.studentConsent).values({ userId: id, termsVersion: consent, acceptedAt: ACCEPTED });
   }
   return id;

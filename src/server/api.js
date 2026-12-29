@@ -51,8 +51,6 @@ const STATUS = {
 const MAX_BODY = 16 * 1024;
 const PER_MINUTE = 240;
 const STARTS_PER_MINUTE = 10;
-// Per address, for visitors who are not logged in. A whole classroom can share one address.
-const VISITOR_PER_MINUTE = 240;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export const isId = (value) => UUID.test(value);
@@ -63,7 +61,7 @@ function reply(status, body, headers, cookies = []) {
   return response;
 }
 
-/** Requests per user, address or email in the current minute. Each copy of the application counts for itself. */
+/** Requests per user, or emails per address, in the current minute. Each copy of the application counts for itself. */
 export function limiter(limit) {
   let minute;
   let counts;
@@ -76,7 +74,6 @@ export function limiter(limit) {
 }
 const countRequest = limiter(PER_MINUTE);
 const countStart = limiter(STARTS_PER_MINUTE);
-const countVisitor = limiter(VISITOR_PER_MINUTE);
 
 /** A browser adds Origin to every request that changes data, and another site cannot change it. */
 function assertOwnSite(request) {
@@ -123,8 +120,6 @@ export function route(run, { roles = ['student'], permission, incomplete = false
   return async (request, context) => {
     try {
       if (write) assertOwnSite(request);
-      // The hosting service sets this address. Without one, all visitors share a limit.
-      if (open) countVisitor(request.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? '');
       const actor = open ? null : await authorize(request, { roles, permission, incomplete });
       if (start) countStart(actor.userId);
       const { attemptId, id } = (await context?.params) ?? {};

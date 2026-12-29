@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
-import { passwordNote } from '../../src/server/auth.js';
+import { loginNote } from '../../src/server/auth.js';
 
 export const ORIGIN = 'http://localhost:3000';
 const BASE = 'https://neon-auth.test/neondb/auth';
@@ -32,7 +32,8 @@ export function startNeonAuth(client) {
   const query = async (text, values) => (await client.query(text, values)).rows;
   const byEmail = async (email) => (await query('select * from neon_auth."user" where email = $1', [email.toLowerCase()]))[0];
   const passwordOf = async (userId) => (await query(`select password from neon_auth.account where "userId" = $1 and "providerId" = 'credential'`, [userId]))[0]?.password;
-  const sendCode = (email) => codes.set(email.toLowerCase(), String(Math.floor(100000 + Math.random() * 900000)));
+  /** A code works only for what it was sent for. */
+  const sendCode = (email, type) => codes.set(email.toLowerCase(), { type, code: String(Math.floor(100000 + Math.random() * 900000)) });
 
   const reply = (status, body, cookies = []) => {
     const response = Response.json(body, { status });
@@ -59,7 +60,10 @@ export function startNeonAuth(client) {
     const [renewed] = await query('update neon_auth.session set "expiresAt" = $2, "updatedAt" = now() where id = $1 returning *', [session.id, new Date(Date.now() + WEEK)]);
     return reply(200, { session: renewed, user }, [setToken(renewed.token, WEEK / 1000)]);
   }
-  const useCode = (email, otp) => codes.get(email.toLowerCase()) === otp && codes.delete(email.toLowerCase());
+  const useCode = (email, otp, type) => {
+    const sentCode = codes.get(email.toLowerCase());
+    return sentCode?.code === otp && sentCode.type === type && codes.delete(email.toLowerCase());
+  };
 
   const actions = {
     'sign-up/email': async ({ name, email, password, ...rest }) => {
@@ -69,7 +73,7 @@ export function startNeonAuth(client) {
       if (!(await byEmail(email))) {
         const [{ id }] = await query('insert into neon_auth."user" (name, email) values ($1, $2) returning id', [name, email.toLowerCase()]);
         await query(`insert into neon_auth.account ("accountId", "providerId", "userId", password) values ($1::text, 'credential', $1::uuid, $2)`, [id, password]);
-        sendCode(email);
+        sendCode(email, 'email-verification');
       }
       return reply(200, { token: null, user: { name, email } });
     },
@@ -77,22 +81,30 @@ export function startNeonAuth(client) {
       const user = await byEmail(email);
       if (!user || (await passwordOf(user.id)) !== password) return refuse(401, 'INVALID_EMAIL_OR_PASSWORD');
       if (!user.emailVerified) {
-        sendCode(email);
+        sendCode(email, 'email-verification');
         return refuse(403, 'EMAIL_NOT_VERIFIED');
       }
       const token = await signIn(user.id);
       return reply(200, { redirect: false, token, user: { id: user.id, email: user.email, name: user.name } }, [setToken(token, 604800)]);
     },
-    'email-otp/send-verification-otp': async ({ email }) => ((await byEmail(email)) && sendCode(email), reply(200, { success: true })),
+    // A code for a login is also sent to an email that has no account yet.
+    'email-otp/send-verification-otp': async ({ email, type }) => ((type === 'sign-in' || (await byEmail(email))) && sendCode(email, type), reply(200, { success: true })),
+    'sign-in/email-otp': async ({ email, otp }) => {
+      if (!useCode(email, otp, 'sign-in')) return refuse(400, 'INVALID_OTP');
+      await query(`insert into neon_auth."user" (name, email, "emailVerified") values ('', $1, true) on conflict (email) do update set "emailVerified" = true`, [email.toLowerCase()]);
+      const user = await byEmail(email);
+      const token = await signIn(user.id);
+      return reply(200, { token, user: { id: user.id, email: user.email, name: user.name } }, [setToken(token, 604800)]);
+    },
     'email-otp/verify-email': async ({ email, otp }) => {
-      if (!useCode(email, otp)) return refuse(400, 'INVALID_OTP');
+      if (!useCode(email, otp, 'email-verification')) return refuse(400, 'INVALID_OTP');
       await query('update neon_auth."user" set "emailVerified" = true where email = $1', [email]);
       return reply(200, { status: true, token: null });
     },
-    'email-otp/request-password-reset': async ({ email }) => ((await byEmail(email)) && sendCode(email), reply(200, { success: true })),
+    'email-otp/request-password-reset': async ({ email }) => ((await byEmail(email)) && sendCode(email, 'forget-password'), reply(200, { success: true })),
     'email-otp/reset-password': async ({ email, otp, password }) => {
       if (password.length < 8) return refuse(400, 'PASSWORD_TOO_SHORT');
-      if (!useCode(email, otp)) return refuse(400, 'INVALID_OTP');
+      if (!useCode(email, otp, 'forget-password')) return refuse(400, 'INVALID_OTP');
       const { id } = await byEmail(email);
       await query(`update neon_auth.account set password = $2 where "userId" = $1 and "providerId" = 'credential'`, [id, password]);
       await query('delete from neon_auth.session where "userId" = $1', [id]);
@@ -149,13 +161,15 @@ export function startNeonAuth(client) {
     sent,
     /** The cookies of every question about a session. */
     gets,
-    codeFor: (email) => codes.get(email.toLowerCase()),
+    codeFor: (email) => codes.get(email.toLowerCase())?.code,
+    /** Calls Neon Auth as anyone on the internet can, without our site. */
+    direct: async (path, body) => (await answer(`${BASE}/${path}`, { method: 'POST', body: JSON.stringify(body) })).json(),
     /** Makes every call fail with `error`, or work again with null. */
     fail(error) { failure = error; },
-    /** The cookies of someone who already exists: after a password login on our site, or after any other login. */
-    async cookieFor(userId, { password = true } = {}) {
+    /** The cookies of someone who already exists: after a "password" or "code" login on our site, or with null after any other. */
+    async cookieFor(userId, { kind = 'password' } = {}) {
       const token = await signIn(userId);
-      return `${TOKEN}=${token}${password ? `; ${passwordNote(token).split(';')[0]}` : ''}`;
+      return `${TOKEN}=${token}${kind ? `; ${loginNote(kind, token).split(';')[0]}` : ''}`;
     },
     /** The cookies of a login without "remember me", which lasts a day. Our own site does not offer it. */
     shortCookieFor: async (userId) => `${TOKEN}=${await signIn(userId, DAY)}; ${SHORT}=true.signature`,
