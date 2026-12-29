@@ -40,7 +40,7 @@ export function StudentAnswers({ attemptId, name, isTest }) {
               {answers.map(({ position, text, status, answer }) => (
                 <li key={position} className="py-2.5 flex flex-col gap-0.5">
                   <p className="font-body text-body-sm break-words">
-                    {position + 1}. {text ?? 'This question comes from an older version of the survey, so its text cannot be shown.'}
+                    {position + 1}. {text ?? 'This question comes from an older version of the test, so its text cannot be shown.'}
                   </p>
                   <p className={`${mutedClass} break-words`}>{answer ?? NOT_ANSWERED[status] ?? 'Answered'}</p>
                 </li>

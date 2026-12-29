@@ -13,6 +13,6 @@ export const LIST_LIMIT = 500;
 export const STAFF_PERMISSIONS = [
   { id: 'students.view', label: 'See students', text: 'Names, contact and academic details of approved students' },
   { id: 'students.approve', label: 'Approve students', text: 'Accept or decline students who chose this college' },
-  { id: 'results.view', label: 'See results', text: 'Survey results of approved students, never single answers. Includes "See students"' },
+  { id: 'results.view', label: 'See results', text: 'Test results of approved students, never single answers. Includes "See students"' },
 ];
 export const PERMISSION_IDS = STAFF_PERMISSIONS.map((permission) => permission.id);

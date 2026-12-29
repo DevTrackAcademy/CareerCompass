@@ -13,6 +13,7 @@ import * as resultRoute from '../../src/app/api/attempts/[attemptId]/result/rout
 import * as authRoute from '../../src/app/api/auth/[action]/route.js';
 import * as consentRoute from '../../src/app/api/consent/route.js';
 import * as profileRoute from '../../src/app/api/profile/route.js';
+import { isTestResult } from '../../src/lib/result.js';
 import { createAssessment } from '../../src/server/assessment/assessment.js';
 import { assessmentMode } from '../../src/server/assessment/engine.js';
 import { assessmentAttempt, neonUser, studentConsent, studentProfile, userProfile } from '../../src/server/db/schema/index.js';
@@ -267,5 +268,20 @@ describe('registration of real students', () => {
     expect(survey.availability()).toMatchObject({ available: false, registrationOpen: false });
     await expect(survey.startAttempt({ userId: id, input: { acknowledged: true } })).rejects.toMatchObject({ code: 'RELEASE_BLOCKED' });
     expect(await attemptsOf(id)).toEqual([]);
+  });
+
+  it('the beta opens the survey, only after the consent, and marks its result', async () => {
+    for (const mode of ['Beta', 'beta ', 'student', '']) { vi.stubEnv('ASSESSMENT_MODE', mode); expect(assessmentMode()).toBe('student'); }
+    vi.stubEnv('ASSESSMENT_MODE', 'beta');
+    const survey = createAssessment({ db, mode: assessmentMode() });
+    expect(survey.availability()).toMatchObject({ available: true, registrationOpen: true });
+    const [who, without] = [await person(), await person({ consent: OLD })];
+    await expect(survey.startAttempt({ userId: without.userId, input: { acknowledged: true } })).rejects.toMatchObject({ code: 'CONSENT_REQUIRED' });
+    const { attemptId, session } = await survey.startAttempt({ userId: who.userId, input: { acknowledged: true } });
+    expect(session.question.draft).toBe(true);
+    await survey.finishAttempt({ userId: who.userId, attemptId });
+    expect(isTestResult((await survey.readResult({ userId: who.userId, attemptId })).result)).toBe(true);
+    const closed = createAssessment({ db, mode: 'beta', canStart: () => false });
+    expect(closed.availability()).toMatchObject({ available: true, registrationOpen: false });
   });
 });

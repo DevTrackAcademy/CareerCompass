@@ -17,7 +17,7 @@ export default async function Page() {
   }
   if (!onboardingOpen()) return <AuthPage title="Not open yet" text={ONBOARDING_CLOSED} action={<LogoutButton />} />;
   return (
-    <AuthPage wide title="Complete your profile" text="A few details before your first survey. You can change them later in your profile." action={<LogoutButton />}>
+    <AuthPage wide title="Complete your profile" text="A few details before your first Career Compass Test. You can change them later in your profile." action={<LogoutButton />}>
       <StudentDetailsForm name={name} email={email} profile={profile} colleges={colleges} notice={currentNotice()} destination="/dashboard" />
     </AuthPage>
   );

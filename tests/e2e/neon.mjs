@@ -347,7 +347,7 @@ try {
       await assert.rejects(two.db.update(assessmentResult).set({ result }).where(eq(assessmentResult.attemptId, attemptId)), 'the saved insights cannot be changed');
       assert(saved.leadingCareerIds.length > 0);
       const page = await who.page(`/results/${attemptId}`);
-      assert(page.includes('What your answers point to today') && /Test version — questions and results are not final(<!-- -->)?\.<\/strong>/.test(page), 'the draft warning stands beside the result, not only at the top of the page');
+      assert(page.includes('What your answers point to today') && /Beta — questions and results are not final(<!-- -->)?\.<\/strong>/.test(page), 'the draft warning stands beside the result, not only at the top of the page');
       // Several career roles, none of them longer than 25 characters, and no free text. The result does not change.
       const give = (body) => who.api('PUT', `/attempts/${attemptId}/feedback`, { responseType: 'different', preferredCareerIds: [], suggestedRoles: [], ...body });
       const roles = ['Data Analyst', 'Wildlife Film Maker', 'x'.repeat(25)];
@@ -544,7 +544,7 @@ try {
       assert.equal(await start(), '409 SURVEY_COOLDOWN');
 
       ok(await give(boss));
-      assert((await who.page('/dashboard')).includes('You may take one extra survey now'));
+      assert((await who.page('/dashboard')).includes('You may take one extra test now'));
       const starts = await Promise.all(Array.from({ length: 5 }, () => who.api('POST', '/assessment', { acknowledged: true })));
       assert.deepEqual(starts.map(({ status }) => status).sort(), [200, 200, 200, 200, 201]);
       const [{ json: { attemptId: extra } }] = starts;
@@ -578,13 +578,13 @@ try {
       await db.update(assessmentAttempt).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(assessmentAttempt.id, old));
       const refused = await late.api('POST', `/attempts/${old}/answers`, pick(session.question));
       assert.deepEqual([refused.status, refused.code], [410, 'SESSION_EXPIRED']);
-      assert((await late.page(`/survey/${old}`)).includes('This survey has expired'));
-      await takesNoFeedback(late, old, 410, 'SESSION_EXPIRED', 'This survey has expired');
+      assert((await late.page(`/survey/${old}`)).includes('This test has expired'));
+      await takesNoFeedback(late, old, 410, 'SESSION_EXPIRED', 'This test has expired');
       const { attemptId: next } = await late.start();
       assert.notEqual(next, old);
       assert.deepEqual(ok(await late.api('GET', '/attempts')).attempts.map((a) => a.status), ['in_progress', 'expired']);
       assert.equal((await read(db, old)).status, 'expired');
-      await takesNoFeedback(late, old, 410, 'SESSION_EXPIRED', 'This survey has expired');
+      await takesNoFeedback(late, old, 410, 'SESSION_EXPIRED', 'This test has expired');
       // Closed, as when the questions change during a survey. The history calls it "Replaced".
       assert(await supersedeAttempt(db, { attemptId: next, userId: late.id }));
       await takesNoFeedback(late, next, 409, 'VERSION_CHANGED', 'This survey cannot continue');
@@ -665,8 +665,8 @@ try {
     await startApp({ ASSESSMENT_REGISTRATION: 'closed' });
     const refused = await early.api('POST', '/assessment', { acknowledged: true });
     assert.deepEqual([refused.status, refused.code], [503, 'REGISTRATION_CLOSED']);
-    assert((await early.page('/survey/intro')).includes('New surveys are closed'));
-    assert((await other.page('/dashboard')).includes('Resume Survey'));
+    assert((await early.page('/survey/intro')).includes('New tests are closed'));
+    assert((await other.page('/dashboard')).includes('Resume Test'));
     const overview = ok(await other.api('GET', '/assessment'));
     assert.deepEqual([overview.registrationOpen, overview.activeAttempt.attemptId], [false, attemptId]);
     const { question } = ok(await other.api('GET', `/attempts/${attemptId}`));
@@ -681,12 +681,12 @@ try {
     const [{ attemptId }] = ok(await busy.api('GET', '/attempts')).attempts;
     const releases = async () => (await db.select({ id: assessmentRelease.id }).from(assessmentRelease)).length;
     const before = await releases();
-    assert(!(await early.page('/profile')).includes('Test version'), 'no banner above the pages');
+    assert(!(await early.page('/profile')).includes('>Beta<'), 'no banner above the pages');
     await stopApp();
     await startApp({ ASSESSMENT_MODE: '' });
     const refused = await early.api('POST', '/assessment', { acknowledged: true });
     assert.deepEqual([refused.status, refused.code], [503, 'RELEASE_BLOCKED']);
-    assert((await early.page('/survey/intro')).includes('The survey is not open yet'));
+    assert((await early.page('/survey/intro')).includes('The Career Compass Test is not open yet'));
     assert.deepEqual(ok(await journey.api('GET', `/attempts/${done.attemptId}/result`)), done.result);
     // The engine shows no draft question in this mode, so these can only be the copies that were saved with the result.
     for (const stage of [1, 3, 5]) assert.match(await journey.page(`/survey/${done.attemptId}/insights/${stage}`), new RegExp(`Stage (<!-- -->)?${stage}(<!-- -->)? completed`), `insight ${stage} stays readable`);

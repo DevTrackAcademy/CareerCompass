@@ -123,7 +123,7 @@ export function route(run, { roles = ['student'], permission, incomplete = false
       const actor = open ? null : await authorize(request, { roles, permission, incomplete });
       if (start) countStart(actor.userId);
       const { attemptId, id } = (await context?.params) ?? {};
-      if (attemptId !== undefined && !isId(attemptId)) throw new ServiceError('SESSION_NOT_FOUND', 'We could not find this survey.');
+      if (attemptId !== undefined && !isId(attemptId)) throw new ServiceError('SESSION_NOT_FOUND', 'We could not find this test.');
       if (id !== undefined && !UUID.test(id)) throw new ServiceError('NOT_FOUND', 'We could not find this.');
       const input = parse && parse(await readBody(request));
       if (parse && input === undefined) throw new ServiceError('INVALID_REQUEST', 'The request was not understood.');

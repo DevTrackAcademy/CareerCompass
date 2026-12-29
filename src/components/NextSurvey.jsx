@@ -8,15 +8,15 @@ import { LocalDate } from './LocalDate';
 
 /** For Super Admins: when this student can take the next survey. `next` comes from the server (findStudents). */
 export function NextSurveyLine({ next: { inProgress, waitUntil, remaining, exception } }) {
-  if (inProgress) return 'Next survey: one is in progress now.';
-  if (!waitUntil) return 'Next survey: can start now.';
+  if (inProgress) return 'Next test: one is in progress now.';
+  if (!waitUntil) return 'Next test: can start now.';
   return (
     <>
-      Next survey: from <LocalDate iso={waitUntil} format="long" />, <LocalDate iso={waitUntil} format="time" /> ({remaining} left).
+      Next test: from <LocalDate iso={waitUntil} format="long" />, <LocalDate iso={waitUntil} format="time" /> ({remaining} left).
       {exception && (
         <>
           {' '}
-          One exception is open until then, so one survey can start now. Given on <LocalDate iso={exception.createdAt} format="long" />: “{exception.reason}”
+          One exception is open until then, so one test can start now. Given on <LocalDate iso={exception.createdAt} format="long" />: “{exception.reason}”
         </>
       )}
     </>
@@ -41,7 +41,7 @@ export function ExceptionButton({ userId, name, next: { inProgress, waitUntil, e
   };
   return (
     <>
-      <Button onClick={() => dialog.current.showModal()}>Allow one survey</Button>
+      <Button onClick={() => dialog.current.showModal()}>Allow one test</Button>
       <dialog
         ref={dialog}
         aria-labelledby={`exception-${userId}`}
@@ -49,9 +49,9 @@ export function ExceptionButton({ userId, name, next: { inProgress, waitUntil, e
       >
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <h2 id={`exception-${userId}`} className="font-headline text-title-lg break-words">
-            Allow {name} one survey now
+            Allow {name} one test now
           </h2>
-          <p className={mutedClass}>It counts for one survey and expires when the waiting time ends. You can revoke it until it is used. Your name and the time are recorded.</p>
+          <p className={mutedClass}>It counts for one test and expires when the waiting time ends. You can revoke it until it is used. Your name and the time are recorded.</p>
           <label className="flex flex-col gap-1">
             <span className={labelClass}>Reason</span>
             <textarea
@@ -68,7 +68,7 @@ export function ExceptionButton({ userId, name, next: { inProgress, waitUntil, e
           <FormError error={error} />
           <div className="flex flex-wrap gap-2">
             <Button type="submit" color="main" disabled={pending}>
-              {pending ? 'Saving…' : 'Allow one survey'}
+              {pending ? 'Saving…' : 'Allow one test'}
             </Button>
             <Button onClick={() => dialog.current.close()}>Cancel</Button>
           </div>

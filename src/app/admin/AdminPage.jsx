@@ -176,7 +176,7 @@ export const AdminPage = ({ colleges, staff, admins, invitations, cooldownDays, 
         <Card title="Invite a staff member" text="Staff accounts are created only by invitation.">
           <InviteStaff colleges={colleges.filter(({ status }) => status === 'active')} />
         </Card>
-        <Card title="Time between surveys" text="How long a student waits after a completed or early finished survey. A change applies to everyone at once, also to students who are waiting now. To let one student start earlier, find the student in their college, or under “Students without a college”.">
+        <Card title="Time between tests" text="How long a student waits after a completed or early finished test. A change applies to everyone at once, also to students who are waiting now. To let one student start earlier, find the student in their college, or under “Students without a college”.">
           <CooldownForm days={cooldownDays} />
         </Card>
       </div>

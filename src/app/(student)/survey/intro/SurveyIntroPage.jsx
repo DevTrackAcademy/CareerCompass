@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { BrandMark } from '@/src/components/BrandMark';
+import { TestNote } from '@/src/components/TestBanner';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { startSurvey } from '@/src/lib/assessment-client';
 
@@ -74,7 +75,7 @@ const REASSURANCES = [
 
 const STAGE_ORDER = ['discover', 'style', 'explore', 'refine', 'connect'];
 
-/** `consent` is the approved consent text, or null in the test version, which has none. `cooldownDays` is the wait afterwards. */
+/** `consent` is the approved consent text, or null in the beta, where the notice for registration counts. `cooldownDays` is the wait afterwards. */
 export const SurveyIntroPage = ({ consent, cooldownDays }) => {
   const router = useRouter();
   const [activeStage, setActiveStage] = useState('discover');
@@ -152,7 +153,7 @@ export const SurveyIntroPage = ({ consent, cooldownDays }) => {
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-center">
           <div className="lg:col-span-6 flex flex-col gap-2.5 lg:gap-3">
             <p className="font-mono text-mono-sm uppercase tracking-wider text-light-primary-text dark:text-dark-primary">
-              Career Discovery Survey
+              Career Compass Test
             </p>
             <h1 className="font-display text-[28px] leading-[1.12] sm:text-[34px] lg:text-[clamp(1.8rem,2.5vw,2.35rem)] text-light-on-surface dark:text-dark-on-surface text-balance">
               Ready to discover your path?
@@ -557,7 +558,7 @@ export const SurveyIntroPage = ({ consent, cooldownDays }) => {
         {/* Integrated Compact Horizontal 5-Stage Journey Selector */}
         <section
           className="bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-3.5 lg:p-4 dta-shadow-md flex flex-col gap-3"
-          aria-label="Survey journey stages"
+          aria-label="Test journey stages"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -696,6 +697,7 @@ export const SurveyIntroPage = ({ consent, cooldownDays }) => {
 
         {/* What the student agrees to before the first question */}
         <section className="shrink-0 flex flex-col gap-1.5" aria-label="Before you start">
+          {!consent && <TestNote>No expert has reviewed the questions yet. Do not use the results to choose a career.</TestNote>}
           {consent && (
             <ul className="list-disc pl-5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
               {consent.statements.map((statement) => (
@@ -705,7 +707,7 @@ export const SurveyIntroPage = ({ consent, cooldownDays }) => {
           )}
           {cooldownDays > 0 && (
             <p className="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">
-              Take your time: you can pause and come back within 30 days. Once this survey ends, also when you finish it early, your next one can start {cooldownDays} {cooldownDays === 1 ? 'day' : 'days'} later.
+              Take your time: you can pause and come back within 30 days. Once this test ends, also when you finish it early, your next one can start {cooldownDays} {cooldownDays === 1 ? 'day' : 'days'} later.
             </p>
           )}
           <label className="flex items-start gap-2.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer">
@@ -721,7 +723,7 @@ export const SurveyIntroPage = ({ consent, cooldownDays }) => {
             <span>
               {consent
                 ? 'I have read this and I agree to take part.'
-                : 'I understand that this is a test version with draft questions, and that its results are not career advice.'}
+                : 'I understand that this is a beta, that no expert has reviewed its questions, and that its results are not career advice.'}
             </span>
           </label>
           {message && (

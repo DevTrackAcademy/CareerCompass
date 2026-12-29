@@ -15,7 +15,7 @@ const ENDING = ['SESSION_NOT_FOUND', 'SESSION_EXPIRED', 'VERSION_CHANGED', 'RELE
 const BEHIND = {
   ANSWER_CONFLICT:
     'Your first answer to that question was already saved, so your later choice was not used. You can carry on from here.',
-  OUT_OF_ORDER: 'This survey has moved on since you opened this page. You can carry on from here.',
+  OUT_OF_ORDER: 'This test has moved on since you opened this page. You can carry on from here.',
   ANSWER_LOCKED: 'You completed that stage in the meantime, so its answers can no longer be changed. You can carry on from here.',
   SESSION_FINISHED: '',
 };
@@ -423,7 +423,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                 logout
               </span>
               <span className="font-label text-label-lg">
-                <span className="max-[374px]:sr-only">Exit Survey</span>
+                <span className="max-[374px]:sr-only">Exit Test</span>
               </span>
             </button>
 
@@ -749,9 +749,9 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
           </h2>
           <p className="font-body text-body-md text-light-on-surface-muted dark:text-dark-on-surface-muted">
             {endsAtClosing
-              ? 'You have finished all stages. The remaining questions are about learning and experience, and you can skip them without affecting your result. Your survey counts as completed, and you cannot add answers later.'
-              : `You are at question ${open.position + 1} of up to ${maxQuestions}. Your summary will use only the answers you have given so far, and you cannot add more to this survey later. With few answers it may not suggest a direction. It stays in your history as finished early, and does not count as a completed survey.`}
-            {cooldownDays > 0 && ` Your next survey can start ${cooldownDays} ${cooldownDays === 1 ? 'day' : 'days'} after this one ends.`}
+              ? 'You have finished all stages. The remaining questions are about learning and experience, and you can skip them without affecting your result. Your test counts as completed, and you cannot add answers later.'
+              : `You are at question ${open.position + 1} of up to ${maxQuestions}. Your summary will use only the answers you have given so far, and you cannot add more to this test later. With few answers it may not suggest a direction. It stays in your history as finished early, and does not count as a completed test.`}
+            {cooldownDays > 0 && ` Your next test can start ${cooldownDays} ${cooldownDays === 1 ? 'day' : 'days'} after this one ends.`}
           </p>
           <div className="flex flex-wrap justify-end gap-gutter-sm">
             <button

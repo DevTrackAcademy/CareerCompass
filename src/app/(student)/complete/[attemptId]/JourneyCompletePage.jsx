@@ -713,8 +713,8 @@ export const JourneyCompletePage = ({ attemptId, result, feedback }) => {
         <section className="shrink-0 flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2 border-t-2 border-light-outline-subtle dark:border-dark-outline-subtle">
           <p className="font-body text-body-sm lg:text-[13.5px] text-light-on-surface-muted dark:text-dark-on-surface-muted text-center sm:text-left">
             {isNeutralExploration || !feedback
-              ? 'Your report is saved. You can revisit it in Survey History at any time.'
-              : 'Your report and your preferences are saved. You can revisit them in Survey History at any time.'}
+              ? 'Your report is saved. You can revisit it in Test History at any time.'
+              : 'Your report and your preferences are saved. You can revisit them in Test History at any time.'}
           </p>
           <div className="flex max-[374px]:flex-wrap justify-center items-center gap-2 shrink-0">
             <button

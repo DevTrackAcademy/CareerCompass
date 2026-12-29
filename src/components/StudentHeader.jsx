@@ -59,7 +59,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 history
               </span>
-              <span className="font-label text-label-lg">Survey History</span>
+              <span className="font-label text-label-lg">Test History</span>
             </button>
           )}
 
@@ -128,7 +128,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     history
                   </span>
-                  <span>Survey History</span>
+                  <span>Test History</span>
                 </button>
 
                 <div className="border-t border-light-outline-subtle dark:border-dark-outline-subtle my-1" />

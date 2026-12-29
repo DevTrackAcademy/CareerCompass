@@ -16,13 +16,13 @@ const HISTORY_PAGE_SIZE = 2;
 const CLOSED = {
   expired: {
     label: 'Expired',
-    title: 'This survey was not finished in time',
-    text: 'A survey expires after 30 days without an answer, so there is no report. You can start a fresh survey whenever you are ready.',
+    title: 'This test was not finished in time',
+    text: 'A test expires after 30 days without an answer, so there is no report. You can start a fresh test whenever you are ready.',
   },
   superseded: {
     label: 'Replaced',
     title: 'The questions have changed',
-    text: 'This survey was started with an earlier version of the questions and cannot continue, so there is no report. You can start a fresh survey whenever you are ready.',
+    text: 'This test was started with an earlier version of the questions and cannot continue, so there is no report. You can start a fresh test whenever you are ready.',
   },
 };
 
@@ -78,13 +78,13 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
         <section className="shrink-0 flex flex-col md:flex-row md:items-end justify-between gap-3">
           <div className="flex flex-col gap-1">
             <span className="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">
-              SURVEY ARCHIVE
+              TEST ARCHIVE
             </span>
             <h1 className="font-display text-display-md-mobile md:text-[clamp(26px,3.6dvh,38px)] md:leading-[1.1] text-light-on-surface dark:text-dark-on-surface">
               Your Journey So Far.
             </h1>
             <p className="font-body text-body-md text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose">
-              Revisit your saved reports or continue a survey in progress.
+              Revisit your saved reports or continue a test in progress.
             </p>
             {next.waitUntil && (
               <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface max-w-prose">
@@ -98,7 +98,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
           <div className="flex-1 flex flex-col justify-between gap-3">
             <section
               className="relative flex flex-col gap-3.5 lg:gap-3 lg:my-auto"
-              aria-label="Survey attempts timeline"
+              aria-label="Test attempts timeline"
             >
               <div
                 className="hidden sm:block absolute left-5 top-8 bottom-8 w-0.5 bg-light-outline-subtle dark:bg-dark-outline-subtle"
@@ -141,7 +141,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
                             onClick={() => router.push(`/survey/${att.attemptId}`)}
                             className="dta-press self-start sm:self-auto shrink-0 inline-flex items-center justify-center gap-gutter-xs px-5 py-2 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline dta-shadow-md"
                           >
-                            <span className="font-label text-label-lg">Continue Survey</span>
+                            <span className="font-label text-label-lg">Continue Test</span>
                             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
                               play_arrow
                             </span>
@@ -160,7 +160,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
                             )}
                           </div>
                           <h2 className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">
-                            Survey in progress
+                            Test in progress
                           </h2>
                           <p className="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">
                             Pick up right where you left off. Your descriptive report is created once you
@@ -271,7 +271,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
                           )}
                           {isTest && <TestChip />}
                           <span className="font-mono text-[11px] text-light-on-surface-muted dark:text-dark-on-surface-muted">
-                            Survey {att.number}
+                            Test {att.number}
                           </span>
                         </div>
 
@@ -341,7 +341,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
             {/* Pagination Footer */}
             <nav
               className="shrink-0 flex flex-wrap items-center justify-between gap-2 pt-2 border-t-2 border-light-outline-subtle dark:border-dark-outline-subtle"
-              aria-label="Survey history pagination"
+              aria-label="Test history pagination"
             >
               <span className="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
                 Showing {safePage * HISTORY_PAGE_SIZE + 1}–
@@ -380,7 +380,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
         ) : (
           <section
             className="lg:my-auto bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg lg:p-gutter-xl dta-shadow-lg flex flex-col items-center text-center gap-gutter-md"
-            aria-label="No surveys yet"
+            aria-label="No tests yet"
           >
             <div className="w-28 h-28 rounded-xl bg-light-surface-container-low dark:bg-dark-surface-container-low border-2 border-light-outline dark:border-dark-outline dta-shadow-sm flex items-center justify-center">
               <svg className="w-20 h-20 dta-float" viewBox="0 0 80 80" fill="none" aria-hidden="true">
@@ -404,7 +404,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
                 Your map is ready to be drawn.
               </h2>
               <p className="font-body text-body-md text-light-on-surface-muted dark:text-dark-on-surface-muted">
-                You haven&apos;t taken a discovery survey yet. Start your first check-in to explore technology career
+                You haven&apos;t taken the Career Compass Test yet. Start your first check-in to explore technology career
                 directions at your own pace.
               </p>
             </div>
@@ -414,7 +414,7 @@ export const SurveyHistoryPage = ({ attempts, next }) => {
               onClick={() => router.push('/survey/intro')}
               className="group dta-press inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-3 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline dta-shadow-md"
             >
-              <span className="font-label text-label-lg">Start My First Survey</span>
+              <span className="font-label text-label-lg">Start My First Test</span>
               <span
                 className="material-symbols-outlined text-[20px] transition-transform duration-150 group-hover:translate-x-1"
                 aria-hidden="true"

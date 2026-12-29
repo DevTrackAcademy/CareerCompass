@@ -6,7 +6,13 @@ Details for people who change or operate Career Compass. Start with the [README]
 
 **Logo.** `branding/career-compass-logo-original.jpg` is the original. `public/assets/career-compass-logo.webp` is the same artwork with a transparent background, and `career-compass-symbol.webp` only its "C". The icons for tabs and phones (`favicon.ico`, `icon.png` and `apple-icon.png` in `src/app`) show this symbol. The letters are dark: do not recolour them, but put the logo on a light plate where the background is dark, as `BrandMark.jsx` does.
 
-**The questions still have the status `draft`.** The survey opens only with `ASSESSMENT_MODE=demonstration`, and then every question is marked "Draft question". A result made with draft questions carries the label "Test version", or the full note "Test version — questions and results are not final", for students as well as for staff and Super Admins. Without this setting it is in student mode, which is closed.
+**The questions still have the status `draft`.** The test opens only with `ASSESSMENT_MODE=beta` (live site) or `demonstration` (development), and then every question is marked "Draft question". A result made with draft questions carries the label "Beta", or the full note "Beta — questions and results are not final", for students as well as for staff and Super Admins. Without this setting it is in student mode, which is closed.
+
+**The beta.** On 30 December 2026 the Founder decided to open the test on the live site as a labelled beta, for everyone who registers, before the approvals exist. This is the owner's decision about a shorter process. It is no expert review, method sign-off, ethics approval, pilot or release authorisation, so the records in `src/v2/review` stay empty and student mode stays closed.
+
+- **To open it**, set `ASSESSMENT_MODE=beta` and deploy. **To close it at once**, remove the variable and deploy: tests in progress stop too, and their answers stay saved.
+- Before the first question everyone must confirm that this is a beta, that no expert has reviewed the questions and that the results are not career advice. The mark on a result is saved with it and stays after the beta.
+- Unlike the demonstration, the beta does not open registration while the consent notice is a draft.
 
 **Stage insights.** After each stage the student sees what the answers say so far: interests after stage 1, thinking and work style after stage 2, and provisional career directions from stage 3 on. They are worked out from the answers so far (`src/server/assessment/insight.js`). When the survey ends they are saved with its result, so both stay the same after the questions, the rules or the engine change. Neither holds any question text: the notes on the three closing questions, which repeat those questions, are written again from the saved answers whenever the result is opened, and are left out once the question bank has changed.
 

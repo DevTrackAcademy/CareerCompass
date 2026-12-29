@@ -53,7 +53,7 @@ describe('registration of real students with a draft notice', () => {
 
   it('stays closed with a draft notice, and opens only with an approved one or in the demonstration', () => {
     const open = (mode, version) => { vi.stubEnv('ASSESSMENT_MODE', mode); return onboardingOpen(version); };
-    expect(['', undefined, 'student', 'Demonstration'].map((mode) => open(mode))).toEqual([false, false, false, false]);
+    expect(['', undefined, 'student', 'Demonstration', 'beta'].map((mode) => open(mode))).toEqual([false, false, false, false, false]);
     expect(open('', '2099-01-01')).toBe(true);
     expect(open('demonstration')).toBe(true);
   });

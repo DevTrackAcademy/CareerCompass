@@ -275,16 +275,16 @@ try {
     const waits = async () => { const { status, code } = await start(); assert.deepEqual([status, code], [409, 'SURVEY_COOLDOWN']); };
     await waits();
     assert.deepEqual([(await allowOne(staff)).status, (await staff.send('PUT', '/api/cooldown', { days: 0 })).status], [404, 404]);
-    assert((await studentsPage(a)).includes('Allow one survey') && !/Allow one survey|Next survey/.test((await staff.open('/staff')).text));
+    assert((await studentsPage(a)).includes('Allow one test') && !/Allow one test|Next test/.test((await staff.open('/staff')).text));
     ok(await allowOne(superAdmin));
     // A newer survey, stopped early, does not take its place.
     const { attemptId: newer } = ok(await start());
     ok(await student.send('POST', `/api/attempts/${newer}/finish`, {}));
     const [atStaff, atAdmin, own] = [(await staff.open('/staff')).text, await studentsPage(a), (await student.open('/dashboard')).text];
     assert(RESULT.test(atStaff) && atAdmin.includes(attemptId) && !atAdmin.includes(newer), 'the completed result stays');
-    const warning = 'Test version — questions and results are not final';
+    const warning = 'Beta — questions and results are not final';
     assert(atStaff.includes(warning) && atAdmin.includes(warning), 'draft results carry the warning');
-    assert(own.includes('Test version') && !own.includes(warning), 'the student sees the label at the result, and no banner above the page');
+    assert(own.includes('>Beta<') && !own.includes(warning), 'the student sees the label at the result, and no banner above the page');
     assert(!(await staff.open('/staff')).text.includes(attemptId), 'staff get no way to the single answers');
     // One that is finished at the closing questions is completed, and takes its place. The checks below use this one.
     const earlier = attemptId;

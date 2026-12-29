@@ -1,5 +1,5 @@
-/** The warning beside every result that comes from the draft questions (ASSESSMENT_MODE=demonstration). */
-const TEST_WARNING = 'Test version — questions and results are not final';
+/** The warning beside every result that comes from the draft questions (ASSESSMENT_MODE=beta or demonstration). */
+const TEST_WARNING = 'Beta — questions and results are not final';
 
 const colors = 'bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone';
 
@@ -13,5 +13,5 @@ export function TestNote({ children }) {
 }
 
 export const TestChip = () => (
-  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border border-light-outline font-label text-label-sm whitespace-nowrap ${colors}`}>Test version</span>
+  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full border border-light-outline font-label text-label-sm whitespace-nowrap ${colors}`}>Beta</span>
 );

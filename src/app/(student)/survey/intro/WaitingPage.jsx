@@ -7,7 +7,7 @@ const linkClass = `py-1 ${textLinkClass}`;
 
 /** Instead of the introduction while the student has to wait. `attemptId` is the last finished survey, which stays open to read. */
 export const WaitingPage = ({ attemptId, hasInsights, waitUntil, remaining }) => (
-  <MessagePage title="Your next survey" text={<NextSurveyDate waitUntil={waitUntil} remaining={remaining} />}>
+  <MessagePage title="Your next test" text={<NextSurveyDate waitUntil={waitUntil} remaining={remaining} />}>
     <p className="font-body text-body-md text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose">Until then your {hasInsights ? 'results and stage insights stay' : 'results stay'} open.</p>
     <div className="flex flex-wrap items-center gap-gutter-md">
       <Link href={`/results/${attemptId}`} className={messageButtonClass}>

@@ -9,7 +9,7 @@ import { firstNameOf } from '@/src/lib/names';
 import { resultTitle } from '@/src/lib/result';
 
 const STAGES = 5;
-const STOPPED_EARLY = ' A survey you ended early stays in your history.';
+const STOPPED_EARLY = ' A test you ended early stays in your history.';
 
 /** Below a survey in progress: the latest completed result, which the new survey does not replace, or why there is none. */
 function LatestResultRow({ latest, stoppedEarly, onOpen, onHistory }) {
@@ -34,7 +34,7 @@ function LatestResultRow({ latest, stoppedEarly, onOpen, onHistory }) {
           {latest ? resultTitle(latest.result.leadingCareers, latest.result.headline) : 'No completed result yet'}
         </p>
         <p className="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">
-          {latest ? 'Your new survey does not change this one.' : `Finish your survey to see it here.${stoppedEarly ? STOPPED_EARLY : ''}`}
+          {latest ? 'Your new test does not change this one.' : `Finish your test to see it here.${stoppedEarly ? STOPPED_EARLY : ''}`}
         </p>
       </div>
       {(latest || stoppedEarly) && (
@@ -77,7 +77,7 @@ export const StudentDashboardPage = ({ name, email, active, latest, hasInsights,
               Welcome back, {firstNameOf(name)}!
             </h1>
             <p className="font-body text-body-lg text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose">
-              {isWaiting ? 'Your personal career discovery space—your results and insights stay open.' : 'Your personal career discovery space—start a survey or explore a fresh angle.'}
+              {isWaiting ? 'Your personal career discovery space—your results and insights stay open.' : 'Your personal career discovery space—start the Career Compass Test or explore a fresh angle.'}
             </p>
           </div>
           <span
@@ -89,7 +89,7 @@ export const StudentDashboardPage = ({ name, email, active, latest, hasInsights,
         </section>
 
         {/* Primary Action Cards: Take a New Survey + Continue Survey */}
-        <section className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch" aria-label="Survey actions">
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch" aria-label="Test actions">
           {/* Card 1: Take a New Survey */}
           <article className="dta-card-hover h-full bg-light-primary-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-gutter-lg dta-shadow-lg flex flex-col justify-between gap-gutter-lg">
             <div className="flex flex-col gap-gutter-md">
@@ -99,7 +99,7 @@ export const StudentDashboardPage = ({ name, email, active, latest, hasInsights,
                     CAREER DISCOVERY
                   </span>
                   <h2 className="font-headline text-headline-md text-light-on-primary-container dark:text-dark-on-surface">
-                    Take a New Survey
+                    Take the Career Compass Test
                   </h2>
                   <p className="font-body text-body-md text-light-on-primary-container dark:text-dark-on-surface-muted mt-gutter-xs text-pretty">
                     {isWaiting ? (
@@ -166,20 +166,20 @@ export const StudentDashboardPage = ({ name, email, active, latest, hasInsights,
                 onClick={() => router.push('/survey/intro')}
                 className="group disabled:opacity-60 disabled:cursor-not-allowed dta-press shrink-0 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline dta-shadow-md"
               >
-                <span className="font-label text-label-lg">Take New Survey</span>
+                <span className="font-label text-label-lg">Take New Test</span>
                 <span className="dta-arrow-nudge material-symbols-outlined text-[20px]" aria-hidden="true">
                   arrow_forward
                 </span>
               </button>
               <span className="font-mono text-mono-sm text-light-on-primary-container dark:text-dark-on-surface-muted self-center sm:self-auto">
                 {!registrationOpen
-                  ? 'New surveys are closed'
+                  ? 'New tests are closed'
                   : active
-                    ? 'Finish your current survey first'
+                    ? 'Finish your current test first'
                     : isWaiting
                       ? `${next.remaining} left`
                       : next.extra
-                        ? 'You may take one extra survey now'
+                        ? 'You may take one extra test now'
                         : 'Saved as you go'}
               </span>
             </footer>
@@ -201,7 +201,7 @@ export const StudentDashboardPage = ({ name, email, active, latest, hasInsights,
                 <div className="flex items-start justify-between gap-gutter-md">
                   <div className="flex flex-col gap-gutter-xs">
                     <h2 className="font-headline text-headline-md text-light-on-surface dark:text-dark-on-surface">
-                      Continue Survey
+                      Continue Test
                     </h2>
                     <p className="font-body text-body-md text-light-on-surface-muted dark:text-dark-on-surface-muted">
                       {session.question.stageTitle} — question {session.question.position + 1} of up to {maxQuestions}.
@@ -280,7 +280,7 @@ export const StudentDashboardPage = ({ name, email, active, latest, hasInsights,
                   onClick={() => router.push(`/survey/${active.attemptId}`)}
                   className="group dta-press shrink-0 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-3 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-md"
                 >
-                  <span className="font-label text-label-lg">Resume Survey</span>
+                  <span className="font-label text-label-lg">Resume Test</span>
                   <span className="dta-play-pulse material-symbols-outlined text-[20px]" aria-hidden="true">
                     play_arrow
                   </span>

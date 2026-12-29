@@ -15,7 +15,7 @@ export function ConsentPage({ notice }) {
   }, '/survey/intro');
 
   return (
-    <AuthPage wide title="Our consent notice has changed" text="Please read and accept it before you start a new survey. Your finished surveys and results stay available either way.">
+    <AuthPage wide title="Our consent notice has changed" text="Please read and accept it before you start a new test. Your finished tests and results stay available either way.">
       <form
         className="flex flex-col gap-3.5"
         noValidate

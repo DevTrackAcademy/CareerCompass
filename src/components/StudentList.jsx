@@ -8,8 +8,8 @@ import { LIST_LIMIT } from '@/src/lib/roles';
 const YEARS = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
 
 function resultLine(result) {
-  if (!result.suggestsDirections || result.leading.length === 0) return 'Latest completed survey: no direction stands out yet.';
-  return `Latest completed survey: ${result.leading.join(', ')}`;
+  if (!result.suggestsDirections || result.leading.length === 0) return 'Latest completed test: no direction stands out yet.';
+  return `Latest completed test: ${result.leading.join(', ')}`;
 }
 
 /** `students` holds everyone the server sent. */
@@ -34,7 +34,7 @@ function StudentList({ students, empty, canApprove, showCollege }) {
               student.course ? `${student.course}, ${student.department}. ${YEARS[student.yearOfStudy - 1]} year, graduates in ${student.graduationYear}` : 'Not studying at a college',
               student.rollNumber && `Roll number ${student.rollNumber}`,
               student.result && resultLine(student.result),
-              student.result === null && 'No completed survey yet.',
+              student.result === null && 'No completed test yet.',
               // Only for Super Admins.
               student.next && <NextSurveyLine next={student.next} />,
             ]}

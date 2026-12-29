@@ -4,7 +4,7 @@ import { loadForPage } from '@/src/server/assessment/page';
 import { requireStudent } from '@/src/server/session';
 import { TypeformQuestionnairePage } from './TypeformQuestionnairePage';
 
-export const metadata = { title: 'Survey | Career Compass' };
+export const metadata = { title: 'Career Compass Test' };
 
 export default async function Page({ params }) {
   const { userId } = await requireStudent();

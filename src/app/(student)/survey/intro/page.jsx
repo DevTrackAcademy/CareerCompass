@@ -10,7 +10,7 @@ import { ConsentPage } from './ConsentPage';
 import { SurveyIntroPage } from './SurveyIntroPage';
 import { WaitingPage } from './WaitingPage';
 
-export const metadata = { title: 'Survey introduction | Career Compass' };
+export const metadata = { title: 'Career Compass Test | Introduction' };
 
 export default async function Page() {
   const { userId } = await requireStudent();

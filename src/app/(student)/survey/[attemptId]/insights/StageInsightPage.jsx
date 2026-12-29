@@ -163,7 +163,7 @@ const Style = ({ insight }) => (
   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
     <div className="flex flex-col gap-4 min-w-0">
       <Card title="Emerging strengths" icon="auto_awesome" text="Ways of thinking that you say sound like you. This is not a test of ability.">
-        {insight.strengths.length > 0 ? <Highlights items={insight.strengths} /> : <Quiet>Nothing stands out yet. More thinking topics follow later in the survey.</Quiet>}
+        {insight.strengths.length > 0 ? <Highlights items={insight.strengths} /> : <Quiet>Nothing stands out yet. More thinking topics follow later in the test.</Quiet>}
       </Card>
       <Card title="Thinking patterns" icon="psychology">
         {insight.thinking.length > 0 ? <Topics entries={insight.thinking} notes={!allOnce(insight.thinking, insight.workStyle)} /> : <Quiet>There is no answer to show yet.</Quiet>}
@@ -343,7 +343,7 @@ function Next({ next, stages, inProgress }) {
       </p>
       {next.leftOut.map((stage) => (
         <p key={stage} className="font-body text-body-sm">
-          Stage {stage} is left out this time, because the survey had no question to ask there.
+          Stage {stage} is left out this time, because the test had no question to ask there.
         </p>
       ))}
     </section>
@@ -398,7 +398,7 @@ export function StageInsightPage({ attemptId, inProgress, answered, stages, insi
             <Icon name="home" />
             <span className="max-sm:sr-only">Dashboard</span>
           </Link>
-          <p className={`hidden md:block font-mono text-mono-sm ${muted}`}>{inProgress ? 'Your answers are saved' : 'This survey is finished'}</p>
+          <p className={`hidden md:block font-mono text-mono-sm ${muted}`}>{inProgress ? 'Your answers are saved' : 'This test is finished'}</p>
           <Link href={inProgress ? `/survey/${attemptId}` : `/results/${attemptId}`} replace prefetch={false} className={`group dta-press inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded-full ${border} dta-shadow-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg text-center ${focusRing}`}>
             {onward}
             <span className="contents max-[374px]:hidden">

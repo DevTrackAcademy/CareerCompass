@@ -22,7 +22,7 @@ const fromArea = ({ name, statusText, note, level }) => ({ label: name, note: no
 /** The notes are null when the questions have changed since the survey, because their words are not kept. */
 const fromAnswers = (notes) => ({
   entries: (notes ?? []).map(({ text, answer }) => ({ label: text, note: answer })),
-  empty: notes === null ? 'The questions have changed since you took this survey, so these notes cannot be shown any more.' : undefined,
+  empty: notes === null ? 'The questions have changed since you took this test, so these notes cannot be shown any more.' : undefined,
 });
 /** Only interests carry a level. In the other parts "higher" would wrongly sound better than "lower". */
 const withoutLevel = ({ level: _, ...entry }) => entry;

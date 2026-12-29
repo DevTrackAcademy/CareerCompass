@@ -1,8 +1,10 @@
 /**
  * The V2 engine, unchanged, set up for this application. SERVER ONLY: the bank holds scoring links.
  *
- * ASSESSMENT_MODE decides which questions exist. Anything except "demonstration" means student mode, where the
- * engine's own release gate refuses every session until the questions, the consent text and the approvals exist.
+ * ASSESSMENT_MODE decides which questions exist. "demonstration" (development) and "beta" (the live site) show the DRAFT
+ * questions, and every result says so. Anything else means student mode, where the engine's own release gate refuses every
+ * session until the questions, the consent text and the approvals exist. The beta is a decision of the Founder and no
+ * approval: see "The beta" in docs/maintainer-guide.md.
  */
 import { randomBytes } from 'node:crypto';
 import { createAdaptiveEngine } from '../../v2/adaptive/engine.ts';
@@ -27,7 +29,7 @@ export const ENGINE_VERSION = 'v2-dev-1';
  */
 export const FINAL_BANK = { version: 'v2-final-2026-12-24', questions: finalBank };
 
-export const assessmentMode = () => (process.env.ASSESSMENT_MODE === 'demonstration' ? 'demonstration' : 'student');
+export const assessmentMode = () => (['demonstration', 'beta'].includes(process.env.ASSESSMENT_MODE) ? process.env.ASSESSMENT_MODE : 'student');
 
 /**
  * May students start NEW surveys? This is separate from the release gate, and it can only close: with it open, the
@@ -50,7 +52,7 @@ export function createEngine(mode, now = Date.now, bank = FINAL_BANK) {
   const validated = validateQuestionBank(bank.questions, model.config);
   if (!validated.ok) throw new Error('The question bank is not valid.');
   const questionBank = validated.bank;
-  const { policy, policyHash } = createAdaptiveEngine(model, mode === 'demonstration' ? devDraftPolicy() : studentPolicy(), 'setup');
+  const { policy, policyHash } = createAdaptiveEngine(model, ['demonstration', 'beta'].includes(mode) ? devDraftPolicy() : studentPolicy(), 'setup');
   const sessions = new MemorySessionStore();
   const service = new AssessmentService({ model, bank: questionBank, policy, store: sessions, now, limits: { idleMs: RESUME_MS, maxSessions: 1000 } });
   const { components, fingerprint } = buildDataManifest({ bank: questionBank, configuration: model.config, policy });

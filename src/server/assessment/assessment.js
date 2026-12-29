@@ -22,15 +22,15 @@ import * as store from './store.js';
 export const FEEDBACK_TYPES = ['aligned', 'partial', 'different', 'general_preference'];
 const TRIES = 4;
 
-const notFound = () => new ServiceError('SESSION_NOT_FOUND', 'We could not find this survey.');
-const expired = () => new ServiceError('SESSION_EXPIRED', 'This survey was not used for 30 days, so it has expired. You can start again.');
-const changed = () => new ServiceError('VERSION_CHANGED', 'The questions have changed since you started this survey, so it cannot continue. Please start again.');
-const REGISTRATION_CLOSED = 'New surveys are closed at the moment. If you have a survey in progress, you can still continue and finish it.';
-const busy = () => new ServiceError('BUSY', 'The survey is busy right now. Your earlier answers are kept. Please try again.');
-const coolingDown = () => new ServiceError('SURVEY_COOLDOWN', 'You took a survey not long ago, so a new one cannot start yet. Your dashboard shows the date.');
-const notCompleted = () => new ServiceError('SURVEY_NOT_COMPLETED', 'You finished this survey early. Your summary is kept, but feedback is only for surveys that you completed.');
-const behind = () => new ServiceError('OUT_OF_ORDER', 'This survey has moved on. Reload to continue from where you were.');
-const over = () => new ServiceError('SESSION_FINISHED', 'This survey is finished, so its answers cannot change any more. Your summary is ready.');
+const notFound = () => new ServiceError('SESSION_NOT_FOUND', 'We could not find this test.');
+const expired = () => new ServiceError('SESSION_EXPIRED', 'This test was not used for 30 days, so it has expired. You can start again.');
+const changed = () => new ServiceError('VERSION_CHANGED', 'The questions have changed since you started this test, so it cannot continue. Please start again.');
+const REGISTRATION_CLOSED = 'New tests are closed at the moment. If you have a test in progress, you can still continue and finish it.';
+const busy = () => new ServiceError('BUSY', 'The test is busy right now. Your earlier answers are kept. Please try again.');
+const coolingDown = () => new ServiceError('SURVEY_COOLDOWN', 'You took a test not long ago, so a new one cannot start yet. Your dashboard shows the date.');
+const notCompleted = () => new ServiceError('SURVEY_NOT_COMPLETED', 'You finished this test early. Your summary is kept, but feedback is only for tests that you completed.');
+const behind = () => new ServiceError('OUT_OF_ORDER', 'This test has moved on. Reload to continue from where you were.');
+const over = () => new ServiceError('SESSION_FINISHED', 'This test is finished, so its answers cannot change any more. Your summary is ready.');
 const locked = () => new ServiceError('ANSWER_LOCKED', 'You have completed that stage and seen its insight, so this answer can no longer be changed.');
 const finished = (attempt) => attempt.status === 'completed' || attempt.status === 'stopped_early';
 
@@ -132,7 +132,7 @@ export function createAssessment({ db, mode, canStart = () => true, now = Date.n
   /** The result of an attempt with what the pages show beside it. */
   async function savedResult(attemptId, userId) {
     const { attempt, result, feedback } = await savedAttempt(attemptId, userId);
-    if (!result) throw problem(attempt, attempt.releaseId) ?? new ServiceError('RESULT_NOT_READY', 'Finish the survey first to see your summary.');
+    if (!result) throw problem(attempt, attempt.releaseId) ?? new ServiceError('RESULT_NOT_READY', 'Finish the test first to see your summary.');
     // Saved in the same record, but shown on pages of their own (readInsight).
     const { stageInsights, ...shown } = result;
     // Results that were saved before the notes were left out still hold them.
@@ -247,7 +247,7 @@ export function createAssessment({ db, mode, canStart = () => true, now = Date.n
       if (kept?.format === INSIGHTS_FORMAT) return { inProgress: false, answered: answerCount, stages: kept.stages, insight: kept.byStage[stage] ?? null };
       const attempt = await load(attemptId, userId);
       // Only a survey that ended before insights were saved gets here with an older release.
-      if (attempt.releaseId !== (await currentRelease())) throw new ServiceError('INSIGHTS_GONE', 'The questions have changed since you took this survey, so its stage insights cannot be shown any more. Your results are kept.');
+      if (attempt.releaseId !== (await currentRelease())) throw new ServiceError('INSIGHTS_GONE', 'The questions have changed since you took this test, so its stage insights cannot be shown any more. Your results are kept.');
       return {
         inProgress: attempt.status === 'in_progress',
         answered: attempt.answers.length,
@@ -300,7 +300,7 @@ export function createAssessment({ db, mode, canStart = () => true, now = Date.n
         if (!before.canChange) throw locked();
         const { session, answers, removed } = engine.changeAnswer(attempt, request);
         // The closing questions are always still to come, or their answers do not depend on each other.
-        if (session.state !== 'in_progress') throw new Error('A changed answer cannot end a survey.');
+        if (session.state !== 'in_progress') throw new Error('A changed answer cannot end a test.');
         const lost = status === 'skipped' && before.answer.status === 'answered' ? [attempt.answers[position], ...removed] : removed;
         if (lost.length > 0 && lost.length !== agreed) {
           return { saved: false, removes: lost.map((answer) => ({ position: answer.position, text: engine.describeAnswer(answer).text })) };

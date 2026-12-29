@@ -324,7 +324,7 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                   {confirmedType === 'aligned' ? 'Thanks for your feedback!' : 'Great—thanks for confirming.'}
                 </h2>
                 <p className="font-body text-body-sm text-light-on-secondary dark:text-dark-on-surface-muted">
-                  Your report stays in your survey history.
+                  Your report stays in your test history.
                 </p>
               </div>
             </div>

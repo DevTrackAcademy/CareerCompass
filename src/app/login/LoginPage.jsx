@@ -307,7 +307,7 @@ export const LoginPage = ({ firstMessage, cancelled }) => {
                 auto_awesome
               </span>
               <p className="font-body text-[13px] leading-snug text-light-on-surface dark:text-dark-on-surface">
-                <strong className="font-title">Career Compass:</strong> Sign in to take the survey, continue where you
+                <strong className="font-title">Career Compass:</strong> Sign in to take the Career Compass Test, continue where you
                 stopped, or see your earlier results.
               </p>
             </div>
