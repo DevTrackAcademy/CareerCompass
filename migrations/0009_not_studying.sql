@@ -1,0 +1,5 @@
+ALTER TABLE "student_profile" ALTER COLUMN "course" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "student_profile" ALTER COLUMN "department" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "student_profile" ALTER COLUMN "year_of_study" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "student_profile" ALTER COLUMN "graduation_year" DROP NOT NULL;--> statement-breakpoint
+ALTER TABLE "student_profile" ADD CONSTRAINT "student_profile_study_check" CHECK (num_nonnulls("student_profile"."course", "student_profile"."department", "student_profile"."year_of_study", "student_profile"."graduation_year") = 4 or num_nonnulls("student_profile"."course", "student_profile"."department", "student_profile"."year_of_study", "student_profile"."graduation_year", "student_profile"."roll_number", "student_profile"."unlisted_college_name") = 0);

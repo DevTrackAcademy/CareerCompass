@@ -48,15 +48,18 @@ export const userProfile = pgTable('user_profile', {
   check('user_profile_permissions_check', sql`${t.permissions} <@ ${KNOWN_PERMISSIONS} and (${t.role} = 'staff' or cardinality(${t.permissions}) = 0)`),
 ]);
 
-/** Exists once the student has completed their profile. */
+/**
+ * Exists once the student has completed their profile. "Student" is the role of everyone who takes the survey. Someone who
+ * does not study at a college has none of the study details.
+ */
 export const studentProfile = pgTable('student_profile', {
   userId: uuid('user_id').primaryKey().references(() => userProfile.userId, { onDelete: 'cascade' }),
   // As typed by the student. NOT verified and never used to log in. One number belongs to one account only.
   phoneNumber: text('phone_number').notNull(),
-  course: text('course').notNull(),
-  department: text('department').notNull(),
-  yearOfStudy: smallint('year_of_study').notNull(),
-  graduationYear: smallint('graduation_year').notNull(),
+  course: text('course'),
+  department: text('department'),
+  yearOfStudy: smallint('year_of_study'),
+  graduationYear: smallint('graduation_year'),
   rollNumber: text('roll_number'),
   unlistedCollegeName: text('unlisted_college_name'),
   createdAt: created(),
@@ -64,6 +67,8 @@ export const studentProfile = pgTable('student_profile', {
 }, (t) => [
   uniqueIndex('student_profile_phone_idx').on(t.phoneNumber),
   check('student_profile_phone_check', sql`${t.phoneNumber} ~ '^\\+[1-9][0-9]{7,14}$'`),
+  // All of the study details, or nothing about a college at all.
+  check('student_profile_study_check', sql`num_nonnulls(${t.course}, ${t.department}, ${t.yearOfStudy}, ${t.graduationYear}) = 4 or num_nonnulls(${t.course}, ${t.department}, ${t.yearOfStudy}, ${t.graduationYear}, ${t.rollNumber}, ${t.unlistedCollegeName}) = 0`),
   check('student_profile_course_check', sql`char_length(${t.course}) between 2 and 100`),
   check('student_profile_department_check', sql`char_length(${t.department}) between 2 and 100`),
   check('student_profile_year_check', sql`${t.yearOfStudy} between 1 and 6`),
@@ -74,7 +79,7 @@ export const studentProfile = pgTable('student_profile', {
 
 /**
  * Which consent notice a student accepted, and when. One row for each version, so an earlier one stays when the notice
- * changes. The texts are in src/server/people/consent.js. Rows never change; they go only with the whole account.
+ * changes. The texts are in src/server/people/notices.js. Rows never change; they go only with the whole account.
  */
 export const studentConsent = pgTable('student_consent', {
   userId: uuid('user_id').notNull().references(() => userProfile.userId, { onDelete: 'cascade' }),

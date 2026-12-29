@@ -138,7 +138,7 @@ export async function listStudents(db, actor, collegeId = actor.collegeId) {
   return statuses.length === 0 ? [] : findStudents(db, actor, and(ownStudents(actor, ...statuses), eq(userProfile.collegeId, collegeId)));
 }
 
-/** For a Super Admin: everyone who is in no college, because theirs is not on our list, or because it declined them. */
+/** For a Super Admin: everyone who is in no college, because they do not study at one, theirs is not on our list, or it declined them. */
 export async function listOtherStudents(db, actor) {
   if (actor.role !== 'super_admin') return [];
   return findStudents(db, actor, and(eq(userProfile.role, 'student'), or(isNull(userProfile.collegeId), eq(userProfile.collegeStatus, 'rejected'))));

@@ -15,7 +15,7 @@ function resultLine(result) {
 /** `students` holds everyone the server sent. */
 const limitText = (students) => (students.length >= LIST_LIMIT ? `This page shows only ${LIST_LIMIT} students. Those who are waiting come first.` : undefined);
 
-const collegeLine = ({ collegeStatus, collegeName, unlistedCollegeName }) => (collegeStatus === 'rejected' ? `Declined by ${collegeName}` : `College: ${unlistedCollegeName}`);
+const collegeLine = ({ collegeStatus, collegeName, unlistedCollegeName }) => (collegeStatus === 'rejected' ? `Declined by ${collegeName}` : unlistedCollegeName && `College: ${unlistedCollegeName}`);
 
 /** The server sends only what this person may see. */
 function StudentList({ students, empty, canApprove, showCollege }) {
@@ -31,7 +31,7 @@ function StudentList({ students, empty, canApprove, showCollege }) {
             lines={[
               showCollege && collegeLine(student),
               [student.email, student.phoneNumber].filter(Boolean).join(' • '),
-              `${student.course}, ${student.department}. ${YEARS[student.yearOfStudy - 1]} year, graduates in ${student.graduationYear}`,
+              student.course ? `${student.course}, ${student.department}. ${YEARS[student.yearOfStudy - 1]} year, graduates in ${student.graduationYear}` : 'Not studying at a college',
               student.rollNumber && `Roll number ${student.rollNumber}`,
               student.result && resultLine(student.result),
               student.result === null && 'No completed survey yet.',

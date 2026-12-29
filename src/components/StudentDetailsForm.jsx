@@ -31,7 +31,7 @@ function Select({ icon, children, ...props }) {
 const MESSAGES = {
   name: 'Please enter your full name.',
   phone: 'Please enter a valid phone number. Add the country code if it is not an Indian number, for example +971 50 123 4567.',
-  college: 'Please choose your college from the suggestions, or "My college is not in this list" below them.',
+  college: 'Please choose your college from the suggestions, or "My college is not in this list" below them. If you are not at a college, tick the box for that.',
   unlisted: 'Please enter the name of your college.',
   course: 'Please enter your course, for example B.Tech.',
   department: 'Please enter your department, for example Computer Science.',
@@ -45,26 +45,31 @@ const collegeOf = (college, typed) => (college.id ? { collegeId: college.id } : 
 /** Returns the request, or the message for the first field that needs attention. The server checks everything again. */
 function readDetails(form, college, notice) {
   const value = (id) => form.elements[id]?.value.trim() ?? '';
+  const isStudying = !form.elements.notStudying.checked;
   const phoneNumber = parsePhone(value('phone'));
   const graduation = Number(value('graduation'));
   if (value('name').length < 2) return MESSAGES.name;
   if (!phoneNumber) return MESSAGES.phone;
-  if (!college) return MESSAGES.college;
-  if (college === NOT_LISTED && value('unlisted').length < 2) return MESSAGES.unlisted;
-  if (value('course').length < 2) return MESSAGES.course;
-  if (value('department').length < 2) return MESSAGES.department;
-  if (!value('year')) return MESSAGES.year;
-  if (!Number.isInteger(graduation) || graduation < 2000 || graduation > 2100) return MESSAGES.graduation;
+  if (isStudying) {
+    if (!college) return MESSAGES.college;
+    if (college === NOT_LISTED && value('unlisted').length < 2) return MESSAGES.unlisted;
+    if (value('course').length < 2) return MESSAGES.course;
+    if (value('department').length < 2) return MESSAGES.department;
+    if (!value('year')) return MESSAGES.year;
+    if (!Number.isInteger(graduation) || graduation < 2000 || graduation > 2100) return MESSAGES.graduation;
+  }
   if (notice && !form.elements.accepted.checked) return NOT_ACCEPTED;
   return {
     name: value('name'),
     phoneNumber,
-    ...collegeOf(college, value('unlisted')),
-    course: value('course'),
-    department: value('department'),
-    yearOfStudy: Number(value('year')),
-    graduationYear: graduation,
-    ...(value('roll') && { rollNumber: value('roll') }),
+    ...(isStudying ? {
+      ...collegeOf(college, value('unlisted')),
+      course: value('course'),
+      department: value('department'),
+      yearOfStudy: Number(value('year')),
+      graduationYear: graduation,
+      ...(value('roll') && { rollNumber: value('roll') }),
+    } : { notStudying: true }),
     ...(notice && { acceptedVersion: notice.version }),
   };
 }
@@ -72,6 +77,8 @@ function readDetails(form, college, notice) {
 /** The student's own details. Without `profile` it is the first save, which needs the consent `notice` to be accepted. */
 export function StudentDetailsForm({ name, email, profile, colleges, notice, destination }) {
   const isNew = !profile;
+  const wasStudying = isNew || profile.course !== null;
+  const [isStudying, setIsStudying] = useState(wasStudying);
   // A college that has been closed since is no longer in the list, but it is still this student's college.
   const choices = useMemo(() => {
     const isGone = profile?.collegeId && !colleges.some(({ id }) => id === profile.collegeId);
@@ -79,7 +86,7 @@ export function StudentDetailsForm({ name, email, profile, colleges, notice, des
   }, [profile, colleges]);
   // A name that the student typed is in neither list. One that was picked from our list may be registered by now.
   const [initialCollege] = useState(() => {
-    if (!profile) return null;
+    if (!profile || !wasStudying) return null;
     if (profile.collegeId) return choices.find(({ id }) => id === profile.collegeId);
     return INSTITUTIONS.find(({ label }) => label === profile.unlistedCollegeName) ?? NOT_LISTED;
   });
@@ -92,7 +99,7 @@ export function StudentDetailsForm({ name, email, profile, colleges, notice, des
     const problem = (await call('PUT', '/profile', details)).error;
     if (problem) return problem.message;
     // A new college changes more than this form, so the page is loaded again.
-    if (isNew || college.id !== initialCollege.id) return null;
+    if (isNew || isStudying !== wasStudying || (isStudying && college.id !== initialCollege.id)) return null;
     setSaved(true);
     return false;
   }, destination);
@@ -122,52 +129,69 @@ export function StudentDetailsForm({ name, email, profile, colleges, notice, des
         <Field id="phone" label="Phone number">
           <IconInput icon="call" id="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" maxLength={30} required {...common} defaultValue={profile?.phoneNumber} />
         </Field>
-        <Field id="college" label="College">
-          <CollegeInput
-            choices={choices}
-            value={college}
-            describedBy={common['aria-describedby']}
-            onChange={(choice) => {
+        <label className="sm:col-span-2 flex items-center gap-2.5 min-h-10 cursor-pointer font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+          <input
+            id="notStudying"
+            type="checkbox"
+            className="w-5 h-5 shrink-0 accent-light-primary cursor-pointer"
+            checked={!isStudying}
+            onChange={(e) => {
               change();
-              setCollege(choice);
+              setIsStudying(!e.target.checked);
             }}
           />
-          {college && college !== NOT_LISTED && college !== initialCollege && (
-            <p className={hintClass}>
-              {college.id ? 'This college uses DevTrack. It will be asked to confirm that you study there.' : 'This college does not use DevTrack yet. Its name is only noted in your profile, and nobody has to approve it.'}
-            </p>
-          )}
-          {isNowRegistered && <p className={hintClass}>This college uses DevTrack now. To join it, choose it again from the suggestions.</p>}
-        </Field>
-        {college === NOT_LISTED && (
-          <Field id="unlisted" label="Name of your college">
-            <IconInput icon="edit" id="unlisted" type="text" maxLength={200} required {...common} defaultValue={profile?.unlistedCollegeName ?? ''} />
-          </Field>
+          I am not studying at a college
+        </label>
+        {isStudying && (
+          <>
+            <Field id="college" label="College">
+              <CollegeInput
+                choices={choices}
+                value={college}
+                describedBy={common['aria-describedby']}
+                onChange={(choice) => {
+                  change();
+                  setCollege(choice);
+                }}
+              />
+              {college && college !== NOT_LISTED && college !== initialCollege && (
+                <p className={hintClass}>
+                  {college.id ? 'This college uses DevTrack. It will be asked to confirm that you study there.' : 'This college does not use DevTrack yet. Its name is only noted in your profile, and nobody has to approve it.'}
+                </p>
+              )}
+              {isNowRegistered && <p className={hintClass}>This college uses DevTrack now. To join it, choose it again from the suggestions.</p>}
+            </Field>
+            {college === NOT_LISTED && (
+              <Field id="unlisted" label="Name of your college">
+                <IconInput icon="edit" id="unlisted" type="text" maxLength={200} required {...common} defaultValue={profile?.unlistedCollegeName ?? ''} />
+              </Field>
+            )}
+            <Field id="course" label="Course">
+              <IconInput icon="school" id="course" type="text" placeholder="B.Tech" maxLength={100} required {...common} defaultValue={profile?.course} />
+            </Field>
+            <Field id="department" label="Department">
+              <IconInput icon="category" id="department" type="text" placeholder="Computer Science" maxLength={100} required {...common} defaultValue={profile?.department} />
+            </Field>
+            <Field id="year" label="Year of study">
+              <Select icon="calendar_today" id="year" {...common} defaultValue={profile?.yearOfStudy ?? ''}>
+                <option value="" disabled>
+                  Choose your year
+                </option>
+                {YEARS.map((label, index) => (
+                  <option key={label} value={index + 1}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field id="graduation" label="Graduation year">
+              <IconInput icon="event" id="graduation" type="text" inputMode="numeric" placeholder="2028" maxLength={4} required {...common} defaultValue={profile?.graduationYear} />
+            </Field>
+            <Field id="roll" label="Roll number (optional)">
+              <IconInput icon="badge" id="roll" type="text" maxLength={50} {...common} defaultValue={profile?.rollNumber ?? ''} />
+            </Field>
+          </>
         )}
-        <Field id="course" label="Course">
-          <IconInput icon="school" id="course" type="text" placeholder="B.Tech" maxLength={100} required {...common} defaultValue={profile?.course} />
-        </Field>
-        <Field id="department" label="Department">
-          <IconInput icon="category" id="department" type="text" placeholder="Computer Science" maxLength={100} required {...common} defaultValue={profile?.department} />
-        </Field>
-        <Field id="year" label="Year of study">
-          <Select icon="calendar_today" id="year" {...common} defaultValue={profile?.yearOfStudy ?? ''}>
-            <option value="" disabled>
-              Choose your year
-            </option>
-            {YEARS.map((label, index) => (
-              <option key={label} value={index + 1}>
-                {label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field id="graduation" label="Graduation year">
-          <IconInput icon="event" id="graduation" type="text" inputMode="numeric" placeholder="2028" maxLength={4} required {...common} defaultValue={profile?.graduationYear} />
-        </Field>
-        <Field id="roll" label="Roll number (optional)">
-          <IconInput icon="badge" id="roll" type="text" maxLength={50} {...common} defaultValue={profile?.rollNumber ?? ''} />
-        </Field>
       </div>
 
       {isNew && <ConsentNotice notice={notice} onChange={change} describedBy={common['aria-describedby']} />}

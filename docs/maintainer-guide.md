@@ -53,12 +53,12 @@ If your Neon CLI uses another account by default, set `NEON_PROFILE` first.
 
 ## Consent notice
 
-A student must accept the consent notice before the first profile is saved. The text and its version are in `src/server/people/consent.js`.
+A student must accept the consent notice before the first profile is saved. The text and its version are in `src/server/people/notices.js`. The current version, `2026-12-28`, was approved as written by the Founder of DevTrack Academy on 2026-12-28.
 
 - **To change the text**, add a new version to `NOTICES` and set `TERMS_VERSION`. Never change or remove an earlier text: a saved version proves nothing without it. A test in `tests/app/consent.test.js` checks this.
 - **After a change**, each student must accept the new version before starting another survey. A survey in progress can be finished, and results stay available.
 - **What is saved:** one row in `student_consent` for each version a student accepted, with the server's time. The database refuses to change or delete these rows; they go only with the whole account. Every survey names the version it began with, and the database refuses a survey without that consent.
-- **Student registration is closed while the version begins with `draft-`**, except with `ASSESSMENT_MODE=demonstration`. Nobody can register, log in with Google or GitHub, or save a first profile. People with an invitation link can still register. After the privacy and legal approval, give the approved text a version without `draft-`. Do not remove `draft-` for any other reason.
+- **Student registration is open, because the current version is approved. It closes while the version begins with `draft-`**, except with `ASSESSMENT_MODE=demonstration`. Nobody can register, log in with Google or GitHub, or save a first profile. People with an invitation link can still register. After the privacy and legal approval, give the approved text a version without `draft-`. Do not remove `draft-` for any other reason.
 
 ## Accounts and roles
 
@@ -74,7 +74,7 @@ The first Super Admin: `node scripts/invite-super-admin.js <email> <full name>`.
 
 All Super Admins are equal. They invite, suspend, reinstate and remove each other on `/admin`, but the last active one always stays. This rule is in the application only: deleting a login in the Neon Console goes around it, and then the script is the way back. Somebody who is staff must be removed before they can be invited as a Super Admin. Students cannot change their role.
 
-**Colleges.** A student types and chooses. First come the colleges that a Super Admin has added; the student then waits for that college's approval. The other suggestions come from `src/lib/institutions.js`, a fixed list of Indian institutions. Such a name is only noted in the profile, like one that the student typed: it is no college in DevTrack and gives nobody access. When a Super Admin adds one of these colleges, the search shows it once, as the college, and students who chose the name earlier are not moved into it. To change the list, edit the file; a test checks it for doubles.
+**Colleges.** Anyone who is 18 or older can register, at a college or not. Someone who ticks "I am not studying at a college" gives no study details, and only Super Admins see that person and the results. The role is still called "student". A student at a college types and chooses. First come the colleges that a Super Admin has added; the student then waits for that college's approval. The other suggestions come from `src/lib/institutions.js`, a fixed list of Indian institutions. Such a name is only noted in the profile, like one that the student typed: it is no college in DevTrack and gives nobody access. When a Super Admin adds one of these colleges, the search shows it once, as the college, and students who chose the name earlier are not moved into it. To change the list, edit the file; a test checks it for doubles.
 
 A Super Admin can open the single answers of a student. The server first writes an entry in `audit_log` with the Super Admin, the student and the time, and shows nothing if that fails. All changes to people, colleges, invitations and the time between surveys are in the same log. The reason for an exception is not: it is kept beside the exception and is deleted with the account. It still says who did what after that person was removed. Only deleting the login clears it.
 

@@ -1,4 +1,4 @@
-/** The consent notice: accepting and refusing it, a new version, ways around it, its history, and closed registration. */
+/** The consent notice: accepting and refusing it, a new version, ways around it, its history, and open registration. */
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
@@ -12,12 +12,11 @@ import * as finishRoute from '../../src/app/api/attempts/[attemptId]/finish/rout
 import * as resultRoute from '../../src/app/api/attempts/[attemptId]/result/route.js';
 import * as authRoute from '../../src/app/api/auth/[action]/route.js';
 import * as consentRoute from '../../src/app/api/consent/route.js';
-import * as acceptRoute from '../../src/app/api/invitations/accept/route.js';
 import * as profileRoute from '../../src/app/api/profile/route.js';
+import { createAssessment } from '../../src/server/assessment/assessment.js';
+import { assessmentMode } from '../../src/server/assessment/engine.js';
 import { assessmentAttempt, neonUser, studentConsent, studentProfile, userProfile } from '../../src/server/db/schema/index.js';
 import { currentNotice, NOTICES, onboardingOpen, TERMS_VERSION } from '../../src/server/people/consent.js';
-import { createInvitation } from '../../src/server/people/invitations.js';
-import { parseInvitation } from '../../src/server/people/requests.js';
 import { browser } from './browser.js';
 import { NEON_TABLES, startNeonAuth } from './fake-neon-auth.js';
 import { ACCEPTED, addCollege, addRelease, addUser, begin, createDatabase, databaseError, DAY, day, newPhone } from './helpers.js';
@@ -69,14 +68,14 @@ const REFUSED = { status: 403, code: 'CONSENT_REQUIRED' };
 describe('the notice', () => {
   it('has the approved wording', () => {
     expect(currentNotice()).toEqual({
-      version: 'draft-2026-12-28',
+      version: '2026-12-28',
       text: 'I am 18 or older. DevTrack Academy may store my profile details and survey answers to provide career recommendations. My college may access my profile details and survey results. Authorized DevTrack Academy administrators may access my survey results and, when necessary for platform administration or support, my individual answers. Each access to individual answers is recorded.',
     });
   });
 
   it('keeps every earlier text unchanged. A new text needs a new version, and a new line here', () => {
     const hash = (text) => createHash('sha256').update(text).digest('hex').slice(0, 16);
-    expect(Object.entries(NOTICES).map(([version, text]) => [version, hash(text)])).toEqual([['draft-2026-12-27', '46a8ca3c457495b1'], ['draft-2026-12-28', '59d84970afb84bfb']]);
+    expect(Object.entries(NOTICES).map(([version, text]) => [version, hash(text)])).toEqual([['draft-2026-12-27', '46a8ca3c457495b1'], ['draft-2026-12-28', '59d84970afb84bfb'], ['2026-12-28', '59d84970afb84bfb']]);
   });
 });
 
@@ -171,7 +170,7 @@ describe('ways around it', () => {
     // The engine's own field has nothing to do with this notice.
     expect(await who.start({ acknowledged: true, consentVersion: TERMS_VERSION })).toMatchObject(REFUSED);
     for (const body of [{}, null, [], { version: 1 }, { version: '' }, { version: 'a b' }, { version: TERMS_VERSION, userId: other.userId }, { version: TERMS_VERSION, acceptedAt: '2020-01-01' }]) expect((await who.accept(body)).status).toBe(400);
-    for (const version of [OLD, 'draft-2099-01-01', '2026-12-28', TERMS_VERSION.toUpperCase()]) expect(await who.accept({ version })).toMatchObject({ status: 409, code: 'CONFLICT' });
+    for (const version of [OLD, 'draft-2026-12-28', 'draft-2099-01-01', '2099-01-01']) expect(await who.accept({ version })).toMatchObject({ status: 409, code: 'CONFLICT' });
     for (const { userId } of [who, other]) expect((await consents(userId)).map(({ termsVersion }) => termsVersion)).toEqual([OLD]);
     expect(await attemptsOf(who.userId)).toEqual([]);
   });
@@ -249,53 +248,24 @@ describe('the history', () => {
 
 describe('registration of real students', () => {
   const act = (who, action, body) => who.send(authRoute.POST, { params: { action }, body });
-  const closed = { status: 503, code: 'REGISTRATION_CLOSED' };
-  const close = () => vi.stubEnv('ASSESSMENT_MODE', '');
 
-  it('stays closed with a draft notice, and opens only with an approved one or in the demonstration', () => {
-    const open = (mode, version) => { vi.stubEnv('ASSESSMENT_MODE', mode); return onboardingOpen(version); };
-    expect(['', undefined, 'student', 'Demonstration'].map((mode) => open(mode))).toEqual([false, false, false, false]);
-    expect(open('', '2027-01-15')).toBe(true);
-    expect(open('demonstration')).toBe(true);
-  });
-
-  it('nobody can register, log in with Google, or save a profile', async () => {
-    const newcomer = await person({ role: null });
-    const existing = await person({ consent: OLD });
-    close();
-    const sent = neon.sent.length;
-    const account = { name: 'New Student', email: `${randomUUID()}@example.com`, password };
-    expect(await act(browser(), 'sign-up', account)).toMatchObject(closed);
-    for (const provider of ['google', 'github']) expect(await act(browser(), 'social', { provider })).toMatchObject(closed);
-    // A code login cannot create an account either, and an unknown email gets the same answers as a known one.
-    expect(await act(browser(), 'send-login-code', { email: account.email })).toMatchObject({ status: 200, body: {} });
-    expect(await act(browser(), 'sign-in-code', { email: account.email, code: '123456' })).toMatchObject({ status: 400, code: 'INVALID_OTP' });
-    expect(neon.sent).toHaveLength(sent);
-    expect(await newcomer.save({ acceptedVersion: TERMS_VERSION })).toMatchObject(closed);
-    expect(await db.select().from(userProfile).where(eq(userProfile.userId, newcomer.userId))).toEqual([]);
-    const [{ email }] = await db.select().from(neonUser).where(eq(neonUser.id, existing.userId));
-    const who = browser();
-    expect(await act(who, 'send-login-code', { email })).toMatchObject({ status: 200, body: {} });
-    expect((await act(who, 'sign-in-code', { email, code: neon.codeFor(email) })).status).toBe(200);
-    expect(await existing.accept()).toMatchObject(closed);
-    expect(await consents(existing.userId)).toHaveLength(1);
-  });
-
-  it('an invited person can still register, but only with the secret link and that email', async () => {
+  it('is open with the approved notice, while the survey itself stays closed', async () => {
+    vi.stubEnv('ASSESSMENT_MODE', '');
+    expect(TERMS_VERSION).not.toMatch(/^draft-/);
+    expect(onboardingOpen()).toBe(true);
     const email = `${randomUUID()}@example.com`;
-    const collegeId = await addCollege(db);
-    const { link } = await createInvitation(db, { actor: null, input: parseInvitation({ name: 'New Staff', email, collegeId, permissions: [] }) });
-    const token = link.split('#')[1];
-    close();
-    const account = { name: 'New Staff', email, password };
     const who = browser();
-    expect(await act(who, 'sign-up', account)).toMatchObject(closed);
-    expect(await act(who, 'sign-up', { ...account, email: `${randomUUID()}@example.com`, token })).toMatchObject(closed);
-    expect((await act(who, 'sign-up', { ...account, token: 'x'.repeat(43) })).code).toBe('INVITATION_INVALID');
-    expect((await act(who, 'sign-up', { ...account, token: 1 })).status).toBe(400);
-    expect((await act(who, 'sign-up', { ...account, email: email.toUpperCase(), token })).status).toBe(200);
-    expect(JSON.stringify(neon.sent.at(-1))).not.toContain(token);
-    await act(who, 'verify-email', { email, code: neon.codeFor(email) });
-    expect(await who.send(acceptRoute.POST, { body: { token, password } })).toMatchObject({ status: 200, body: { role: 'staff' } });
+    expect((await act(who, 'send-login-code', { email })).status).toBe(200);
+    expect((await act(who, 'sign-in-code', { email, code: neon.codeFor(email) })).status).toBe(200);
+    const save = (more) => who.send(profileRoute.PUT, { method: 'PUT', body: { ...DETAILS, phoneNumber: newPhone(), ...more } });
+    expect(await save()).toMatchObject(REFUSED);
+    expect((await save({ acceptedVersion: TERMS_VERSION })).status).toBe(200);
+    const [{ id }] = await db.select().from(neonUser).where(eq(neonUser.email, email));
+    expect(await consents(id)).toMatchObject([{ termsVersion: TERMS_VERSION }]);
+    // The routes keep the survey as it was first set up in this file, for the demonstration. This one is set up like the live site's.
+    const survey = createAssessment({ db, mode: assessmentMode() });
+    expect(survey.availability()).toMatchObject({ available: false, registrationOpen: false });
+    await expect(survey.startAttempt({ userId: id, input: { acknowledged: true } })).rejects.toMatchObject({ code: 'RELEASE_BLOCKED' });
+    expect(await attemptsOf(id)).toEqual([]);
   });
 });

@@ -29,14 +29,28 @@ function permissions(value) {
 const termsVersion = (value) => (typeof value === 'string' && /^[A-Za-z0-9._-]{1,40}$/.test(value) ? value : undefined);
 export const parseConsent = (body) => (only(body, 'version') ? complete({ version: termsVersion(body.version) }) : undefined);
 
+const STUDY = ['collegeId', 'unlistedCollegeName', 'course', 'department', 'yearOfStudy', 'graduationYear', 'rollNumber'];
+const NO_STUDY = Object.fromEntries(STUDY.map((key) => [key, null]));
+
+/** `notStudying: true` stands for all study details. Without it they are needed, so that nobody leaves them out by accident. */
 export function parseProfile(body) {
-  if (!only(body, 'name', 'phoneNumber', 'collegeId', 'unlistedCollegeName', 'course', 'department', 'yearOfStudy', 'graduationYear', 'rollNumber', 'acceptedVersion')) return undefined;
-  const { collegeId = null, unlistedCollegeName = null, rollNumber = null, yearOfStudy, graduationYear, acceptedVersion = null } = body;
+  const isStudying = body?.notStudying === undefined;
+  if (!only(body, 'name', 'phoneNumber', 'acceptedVersion', ...(isStudying ? STUDY : ['notStudying']))) return undefined;
+  const { acceptedVersion = null } = body;
+  const study = isStudying ? parseStudy(body) : body.notStudying === true ? NO_STUDY : undefined;
+  return study && complete({
+    name: text(body.name, 2, 100),
+    phoneNumber: parsePhone(body.phoneNumber),
+    ...study,
+    acceptedVersion: acceptedVersion === null ? null : termsVersion(acceptedVersion),
+  });
+}
+
+function parseStudy(body) {
+  const { collegeId = null, unlistedCollegeName = null, rollNumber = null, yearOfStudy, graduationYear } = body;
   // Exactly one of the two: a registered college, or the name of another one.
   if ((collegeId === null) === (unlistedCollegeName === null)) return undefined;
   return complete({
-    name: text(body.name, 2, 100),
-    phoneNumber: parsePhone(body.phoneNumber),
     collegeId: collegeId === null || (typeof collegeId === 'string' && UUID.test(collegeId)) ? collegeId : undefined,
     unlistedCollegeName: unlistedCollegeName === null ? null : text(unlistedCollegeName, 2, 200),
     course: text(body.course, 2, 100),
@@ -44,7 +58,6 @@ export function parseProfile(body) {
     yearOfStudy: Number.isInteger(yearOfStudy) && yearOfStudy >= 1 && yearOfStudy <= 6 ? yearOfStudy : undefined,
     graduationYear: Number.isInteger(graduationYear) && graduationYear >= 2000 && graduationYear <= 2100 ? graduationYear : undefined,
     rollNumber: rollNumber === null ? null : text(rollNumber, 1, 50),
-    acceptedVersion: acceptedVersion === null ? null : termsVersion(acceptedVersion),
   });
 }
 

@@ -142,10 +142,9 @@ One address gets at most three emails a minute, counted by each running copy of 
 ## Before students can use it
 
 - Expert review of the questions, method sign-off, ethics approval and a pilot
-- Privacy and legal approval of the consent notice, which is still a draft
 - Production database, hosting, email sender, and Google and GitHub login with own credentials
 
-Until then the survey and student registration stay closed outside the development demonstration. Do not fill in approvals or change the draft status to get around this.
+Until then the survey stays closed outside the development demonstration. Do not fill in approvals to get around this. Anyone who is 18 or older can already register, at a college or not: the Founder approved the consent notice on 2026-12-28.
 
 ## Privacy and responsible use
 

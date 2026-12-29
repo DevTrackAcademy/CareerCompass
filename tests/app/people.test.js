@@ -31,7 +31,7 @@ import { listColleges, listOtherStudents, listStaff, listStudents, listSuperAdmi
 import { parseInvitation } from '../../src/server/people/requests.js';
 import { browser } from './browser.js';
 import { startNeonAuth } from './fake-neon-auth.js';
-import { addCollege, addRelease, addUser, begin, createDatabase, DAY, day, newPhone } from './helpers.js';
+import { addCollege, addRelease, addUser, begin, createDatabase, databaseError, DAY, day, newPhone } from './helpers.js';
 
 let client;
 let db;
@@ -606,6 +606,29 @@ describe('the student profile', () => {
     const who = await newcomer();
     expect((await save(who, { unlistedCollegeName: 'My College', acceptedVersion: TERMS_VERSION, ...change })).status).toBe(400);
     expect(await profileOf(who.userId)).toBeUndefined();
+  });
+
+  it('someone who is not at a college needs no study details, and can join or leave a college later', async () => {
+    const who = await newcomer();
+    const plain = (more) => who.send(profileRoute.PUT, { method: 'PUT', body: { name: 'Test Person', phoneNumber: newPhone(), ...more } });
+    const details = async () => (await db.select().from(studentProfile).where(eq(studentProfile.userId, who.userId)))[0];
+    const nothing = { course: null, department: null, yearOfStudy: null, graduationYear: null, rollNumber: null, unlistedCollegeName: null };
+    // Leaving the details out is not enough, and the two do not mix.
+    for (const body of [{}, { notStudying: false }, { notStudying: 'true' }, { notStudying: true, course: 'B.Tech' }, { notStudying: true, collegeId: randomUUID() }]) expect((await plain({ ...body, acceptedVersion: TERMS_VERSION })).status).toBe(400);
+    expect(await plain({ notStudying: true })).toMatchObject({ status: 403, code: 'CONSENT_REQUIRED' });
+    expect(await plain({ notStudying: true, acceptedVersion: TERMS_VERSION })).toMatchObject({ status: 200, body: { collegeStatus: null } });
+    expect(await details()).toMatchObject(nothing);
+    expect(problemOf(await who.actor())).toBeNull();
+    expect((await listOtherStudents(db, await boss.actor())).find(({ userId }) => userId === who.userId)).toMatchObject({ course: null, collegeStatus: null });
+
+    const { collegeId, staff } = await campus();
+    expect((await save(who, { collegeId, rollNumber: '7' })).body).toEqual({ collegeStatus: 'pending' });
+    expect((await listStudents(db, await staff.actor())).map(({ userId }) => userId)).toContain(who.userId);
+    expect((await plain({ notStudying: true })).body).toEqual({ collegeStatus: null });
+    expect(await details()).toMatchObject(nothing);
+    expect((await listStudents(db, await staff.actor())).map(({ userId }) => userId)).not.toContain(who.userId);
+    // The database refuses half of the details.
+    expect(await databaseError(db.update(studentProfile).set({ course: 'B.Tech' }).where(eq(studentProfile.userId, who.userId)))).toMatch(/student_profile_study_check/);
   });
 
   it('one phone number belongs to one account, however it is written', async () => {
