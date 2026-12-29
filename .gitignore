@@ -1,0 +1,144 @@
+# This repository is public. Whatever is not ignored here can be pushed and read by anyone.
+
+# Environment files and credentials. Only examples without values belong in Git.
+.env
+.env.*
+*.env
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+*firebase-adminsdk*.json
+serviceAccount*.json
+sessions*.json
+token*.txt
+
+# Local settings of the Neon CLI and of hosting tools. neon.ts holds no credentials and stays in Git.
+.neon
+.neon.*
+.vercel/
+
+# Dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Builds and caches
+.next/
+out/
+build/
+dist/
+dist-*/
+/server.js
+.vite/
+.cache/
+.parcel-cache/
+.eslintcache
+*.tsbuildinfo
+next-env.d.ts
+
+# Tests: reports, browser screenshots and recordings, saved logins
+coverage/
+playwright-report/
+blob-report/
+test-results/
+playwright/.auth/
+playwright/.cache/
+screenshots/
+*-screenshots/
+recordings/
+*.har
+*.webm
+*.mp4
+*.mov
+!/public/**/*.webm
+!/public/**/*.mp4
+
+# Logs
+*.log
+*.log.*
+/logs/
+
+# Database backups and exports. The migrations in migrations/ and drizzle/ stay in Git.
+/backup/
+/backups/
+/exports/
+*.bak
+*.backup
+*.dump
+*.pgdump
+*.sql.gz
+*backup*.sql
+*dump*.sql
+!/migrations/*.sql
+!/drizzle/*.sql
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.csv
+*.xlsx
+*.jsonl
+*.zip
+*.7z
+*.tar.gz
+*.tar
+*.bundle
+
+# Temporary files
+/tmp/
+/temp/
+*.tmp
+*.temp
+*.orig
+*.rej
+*~
+*.sw?
+
+# Editors, tools and operating systems
+.vscode/
+.idea/
+.claude/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+.DS_Store
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+*.lnk
+
+# Research, expert reviews, pilot data and handovers: never in this repository, not even while it is private
+/research/
+/experiments/
+/pilot/
+/pilot-data/
+/reviews/
+*[Hh]andover*/
+*.ipynb
+*.parquet
+*.sav
+*.docx
+*.pptx
+*.pdf
+
+# Release repository: only reviewed documents and question banks belong here
+# Do not list src/v2 or src/server/assessment/bank here: the application needs them, and Git would leave them out of a new
+# repository without a warning. They are protected by keeping the repository private.
+/docs/*
+!/docs/final-question-bank.md
+!/docs/maintainer-guide.md
+/src/v2/content/*[Dd]raft*
+/src/v2/content/*[Cc]andidate*
