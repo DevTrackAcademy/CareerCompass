@@ -15,7 +15,7 @@ import { getDb } from '../db/client.js';
 import { assessmentAnswer, assessmentAttempt, assessmentRelease, assessmentResult, feedback, userProfile } from '../db/schema/index.js';
 import { consentRequired, hasConsent, TERMS_VERSION } from '../people/consent.js';
 import { readCooldownDays, readCooldowns } from './cooldown.js';
-import { assessmentMode, createEngine, registrationOpen } from './engine.js';
+import { createEngine, registrationOpen } from './engine.js';
 import { INSIGHTS_FORMAT, STAGES } from './insight.js';
 import * as store from './store.js';
 
@@ -35,20 +35,13 @@ const locked = () => new ServiceError('ANSWER_LOCKED', 'You have completed that 
 const finished = (attempt) => attempt.status === 'completed' || attempt.status === 'stopped_early';
 
 /** `canStart` says whether new surveys are allowed. It is asked each time and never affects a survey in progress. */
-export function createAssessment({ db, mode, canStart = () => true, now = Date.now }) {
-  const engine = createEngine(mode, now);
+export function createAssessment({ db, canStart = () => true, now = Date.now }) {
+  const engine = createEngine(now);
   const { service } = engine;
 
-  /** Refuses while the engine's release gate is closed. Nothing is saved and no attempt is closed. */
-  function assertOpen() {
-    const { available, message } = service.availability();
-    if (!available) throw new ServiceError('RELEASE_BLOCKED', message);
-  }
-
   let release;
-  /** The saved release that this process runs. It is saved on first use, and only when the engine is open. */
+  /** The saved release that this process runs. It is saved on first use. */
   function currentRelease() {
-    assertOpen();
     release ??= store.ensureRelease(db, engine.release).catch((error) => {
       release = undefined;
       throw error;
@@ -148,19 +141,15 @@ export function createAssessment({ db, mode, canStart = () => true, now = Date.n
   }
 
   return {
-    /**
-     * The engine's own view, and `registrationOpen`: whether a new survey can start now. `available` is the release
-     * gate, which also applies to surveys in progress.
-     */
+    /** `registrationOpen`: whether a new survey can start now. */
     availability() {
-      const view = service.availability();
-      const closed = view.available && !canStart();
-      return { ...view, registrationOpen: view.available && !closed, message: closed ? REGISTRATION_CLOSED : view.message };
+      const { mode, maxQuestions } = service.availability();
+      const open = canStart();
+      return { mode, maxQuestions, registrationOpen: open, message: open ? null : REGISTRATION_CLOSED };
     },
 
     /** The attempt that can be continued now, or null. */
     async activeAttempt({ userId }) {
-      if (!service.availability().available) return null;
       const releaseId = await currentRelease();
       const attempt = await store.loadActiveAttempt(db, { userId });
       if (!attempt || problem(attempt, releaseId)) return null;
@@ -342,7 +331,7 @@ export function createAssessment({ db, mode, canStart = () => true, now = Date.n
 
     /** Every attempt, newest first. */
     async listAttempts({ userId }) {
-      const releaseId = service.availability().available ? await currentRelease() : undefined;
+      const releaseId = await currentRelease();
       const count = (status) => sql`(select count(*)::int from assessment_answer a where a.attempt_id = ${assessmentAttempt.id} and a.status = ${status})`;
       const rows = await db.select({
         attempt: assessmentAttempt,
@@ -404,6 +393,6 @@ export function createAssessment({ db, mode, canStart = () => true, now = Date.n
 let assessment;
 /** The application's shared instance: the bank is prepared once per process. */
 export function getAssessment() {
-  assessment ??= createAssessment({ db: getDb(), mode: assessmentMode(), canStart: registrationOpen });
+  assessment ??= createAssessment({ db: getDb(), canStart: registrationOpen });
   return assessment;
 }

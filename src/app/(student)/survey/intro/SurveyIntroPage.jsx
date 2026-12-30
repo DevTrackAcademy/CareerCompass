@@ -75,13 +75,12 @@ const REASSURANCES = [
 
 const STAGE_ORDER = ['discover', 'style', 'explore', 'refine', 'connect'];
 
-/** `consent` is the approved consent text, or null in the beta, where the notice for registration counts. `cooldownDays` is the wait afterwards. */
-export const SurveyIntroPage = ({ consent, cooldownDays }) => {
+/** `cooldownDays` is the wait afterwards. */
+export const SurveyIntroPage = ({ cooldownDays }) => {
   const router = useRouter();
   const [activeStage, setActiveStage] = useState('discover');
   const [autoHighlight, setAutoHighlight] = useState(true);
   const [isLaunching, setIsLaunching] = useState(false);
-  const [agreed, setAgreed] = useState(false);
   const [message, setMessage] = useState('');
 
   // Sequentially highlight all 5 stages until the user selects one
@@ -111,14 +110,10 @@ export const SurveyIntroPage = ({ consent, cooldownDays }) => {
 
   const handleStartJourney = async () => {
     if (isLaunching) return;
-    if (!agreed) {
-      setMessage('Please tick the box first, or go back if you would rather not take part.');
-      return;
-    }
     setMessage('');
     setIsLaunching(true);
     // The server returns the survey in progress if there is one, so a repeated click cannot start two.
-    const { data, error } = await startSurvey(consent?.version);
+    const { data, error } = await startSurvey();
     if (data) {
       router.push(`/survey/${data.attemptId}`);
       return;
@@ -695,37 +690,14 @@ export const SurveyIntroPage = ({ consent, cooldownDays }) => {
           </div>
         </section>
 
-        {/* What the student agrees to before the first question */}
+        {/* What the student should know before the first question */}
         <section className="shrink-0 flex flex-col gap-1.5" aria-label="Before you start">
-          {!consent && <TestNote>No expert has reviewed the questions yet. Do not use the results to choose a career.</TestNote>}
-          {consent && (
-            <ul className="list-disc pl-5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
-              {consent.statements.map((statement) => (
-                <li key={statement}>{statement}</li>
-              ))}
-            </ul>
-          )}
+          <TestNote>No expert has reviewed the questions yet. The results are not career advice.</TestNote>
           {cooldownDays > 0 && (
             <p className="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">
               Take your time: you can pause and come back within 30 days. Once this test ends, also when you finish it early, your next one can start {cooldownDays} {cooldownDays === 1 ? 'day' : 'days'} later.
             </p>
           )}
-          <label className="flex items-start gap-2.5 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface cursor-pointer">
-            <input
-              type="checkbox"
-              checked={agreed}
-              onChange={(e) => {
-                setAgreed(e.target.checked);
-                setMessage('');
-              }}
-              className="mt-0.5 w-5 h-5 shrink-0 accent-light-primary dark:accent-dark-primary"
-            />
-            <span>
-              {consent
-                ? 'I have read this and I agree to take part.'
-                : 'I understand that this is a beta, that no expert has reviewed its questions, and that its results are not career advice.'}
-            </span>
-          </label>
           {message && (
             <p role="alert" className="font-body text-body-sm font-bold text-light-error dark:text-dark-error">
               {message}

@@ -6,13 +6,9 @@ Details for people who change or operate Career Compass. Start with the [README]
 
 **Logo.** `branding/career-compass-logo-original.jpg` is the original. `public/assets/career-compass-logo.webp` is the same artwork with a transparent background, and `career-compass-symbol.webp` only its "C". The icons for tabs and phones (`favicon.ico`, `icon.png` and `apple-icon.png` in `src/app`) show this symbol. The letters are dark: do not recolour them, but put the logo on a light plate where the background is dark, as `BrandMark.jsx` does.
 
-**The questions still have the status `draft`.** The test opens only with `ASSESSMENT_MODE=beta` (live site) or `demonstration` (development), and then every question is marked "Draft question". A result made with draft questions carries the label "Beta", or the full note "Beta — questions and results are not final", for students as well as for staff and Super Admins. Without this setting it is in student mode, which is closed.
+**The questions still have the status `draft`.** Every question is marked "Draft question". A result made with draft questions carries the label "Beta", or the full note "Beta — questions and results are not final", for students as well as for staff and Super Admins.
 
-**The beta.** On 30 December 2026 the Founder decided to open the test on the live site as a labelled beta, for everyone who registers, before the approvals exist. This is the owner's decision about a shorter process. It is no expert review, method sign-off, ethics approval, pilot or release authorisation, so the records in `src/v2/review` stay empty and student mode stays closed.
-
-- **To open it**, set `ASSESSMENT_MODE=beta` and deploy. **To close it at once**, remove the variable and deploy: tests in progress stop too, and their answers stay saved.
-- Before the first question everyone must confirm that this is a beta, that no expert has reviewed the questions and that the results are not career advice. The mark on a result is saved with it and stays after the beta.
-- Unlike the demonstration, the beta does not open registration while the consent notice is a draft.
+**The test is open.** On 30 December 2026 the Founder decided that everyone who registers can take the test, and that the application does not wait for the approvals in `src/v2/review`. That gate belongs to the engine and is not used by the application; its records stay empty, because no expert review, method sign-off, ethics approval or pilot has taken place. There is no setting to open the test. To stop new ones, see below.
 
 **Stage insights.** After each stage the student sees what the answers say so far: interests after stage 1, thinking and work style after stage 2, and provisional career directions from stage 3 on. They are worked out from the answers so far (`src/server/assessment/insight.js`). When the survey ends they are saved with its result, so both stay the same after the questions, the rules or the engine change. Neither holds any question text: the notes on the three closing questions, which repeat those questions, are written again from the saved answers whenever the result is opened, and are left out once the question bank has changed.
 
@@ -22,7 +18,7 @@ Details for people who change or operate Career Compass. Start with the [README]
 
 **Time between surveys.** After a completed or early finished survey a student waits before starting the next one: 30 days, or the number that a Super Admin sets on `/admin` (0 to 365, for everyone at once). A survey that expired or was replaced because the questions changed can be started again at once, but does not end a wait. Results and stage insights stay open. A Super Admin can let one waiting student start one survey earlier, with a reason, and can revoke that until it is used. An unused exception expires when that waiting time ends, so it never shortens a later one. The rule is in `src/server/assessment/cooldown.js`, and only the server applies it, when a survey starts.
 
-**To stop new surveys only**, set `ASSESSMENT_REGISTRATION=closed` and restart. Surveys in progress can still be continued and finished. This is not an emergency stop: if the engine's approvals are withdrawn, the engine also stops surveys in progress. Their answers stay saved.
+**To stop new surveys only**, set `ASSESSMENT_REGISTRATION=closed` and restart. Surveys in progress can still be continued and finished.
 
 The application uses the final wording of the V2 questions, `src/server/assessment/bank/v2-final-2026-12-24.json`. It is an exact copy of the question bank handover, so do not edit it. The original bank stays in `src/v2/content`, for the engine's own tests and demonstration. [docs/final-question-bank.md](final-question-bank.md) lists every wording change, the open question issues and the 34 questions that the engine never shows.
 
@@ -64,7 +60,7 @@ A student must accept the consent notice before the first profile is saved. The 
 - **To change the text**, add a new version to `NOTICES` and set `TERMS_VERSION`. Never change or remove an earlier text: a saved version proves nothing without it. A test in `tests/app/consent.test.js` checks this.
 - **After a change**, each student must accept the new version before starting another survey. A survey in progress can be finished, and results stay available.
 - **What is saved:** one row in `student_consent` for each version a student accepted, with the server's time. The database refuses to change or delete these rows; they go only with the whole account. Every survey names the version it began with, and the database refuses a survey without that consent.
-- **Student registration is open, because the current version is approved. It closes while the version begins with `draft-`**, except with `ASSESSMENT_MODE=demonstration`. Nobody can register, log in with Google or GitHub, or save a first profile. People with an invitation link can still register. After the privacy and legal approval, give the approved text a version without `draft-`. Do not remove `draft-` for any other reason.
+- **Registration is always open.** A notice whose version begins with `draft-` is from before the Founder approved one.
 
 ## Accounts and roles
 

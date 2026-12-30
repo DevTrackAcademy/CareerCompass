@@ -4,7 +4,6 @@ import { MessagePage, messageButtonClass } from './MessagePage';
 const TITLES = {
   SESSION_EXPIRED: 'This test has expired',
   VERSION_CHANGED: 'This test cannot continue',
-  RELEASE_BLOCKED: 'The Career Compass Test is not open yet',
   REGISTRATION_CLOSED: 'New tests are closed',
   RESULT_NOT_READY: 'Your results are not ready yet',
   SURVEY_NOT_COMPLETED: 'Feedback is only for completed tests',

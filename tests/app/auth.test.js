@@ -21,7 +21,6 @@ let client;
 let db;
 let neon;
 beforeAll(async () => {
-  process.env.ASSESSMENT_MODE = 'demonstration';
   ({ client, db } = await createDatabase());
   globalThis.__devtrackDb = { db };
   neon = startNeonAuth(client);

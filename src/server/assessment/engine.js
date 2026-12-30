@@ -1,15 +1,14 @@
 /**
  * The V2 engine, unchanged, set up for this application. SERVER ONLY: the bank holds scoring links.
  *
- * ASSESSMENT_MODE decides which questions exist. "demonstration" (development) and "beta" (the live site) show the DRAFT
- * questions, and every result says so. Anything else means student mode, where the engine's own release gate refuses every
- * session until the questions, the consent text and the approvals exist. The beta is a decision of the Founder and no
- * approval: see "The beta" in docs/maintainer-guide.md.
+ * The test is open to everyone who registers. The engine's own release gate (src/v2/review) is not used: the Founder decided
+ * that on 30 December 2026, see "The test is open" in docs/maintainer-guide.md. The questions still have the status "draft",
+ * so the engine runs with the policy that admits them, and every result says that it is not final.
  */
 import { randomBytes } from 'node:crypto';
 import { createAdaptiveEngine } from '../../v2/adaptive/engine.ts';
 import { buildItemModel } from '../../v2/adaptive/items.ts';
-import { devDraftPolicy, studentPolicy } from '../../v2/adaptive/policy.ts';
+import { devDraftPolicy } from '../../v2/adaptive/policy.ts';
 import { validateQuestionBank } from '../../v2/config/questionBankValidator.ts';
 import { createCareerConfig } from '../../v2/content/careerConfig.ts';
 import { buildDataManifest } from '../../v2/release/dataManifest.ts';
@@ -29,12 +28,7 @@ export const ENGINE_VERSION = 'v2-dev-1';
  */
 export const FINAL_BANK = { version: 'v2-final-2026-12-24', questions: finalBank };
 
-export const assessmentMode = () => (['demonstration', 'beta'].includes(process.env.ASSESSMENT_MODE) ? process.env.ASSESSMENT_MODE : 'student');
-
-/**
- * May students start NEW surveys? This is separate from the release gate, and it can only close: with it open, the
- * engine still decides. A survey in progress goes on either way. Any unknown word means closed.
- */
+/** May students start NEW surveys? Yes, unless ASSESSMENT_REGISTRATION says otherwise. A survey in progress goes on either way. Any unknown word means closed. */
 export const registrationOpen = () => ['', 'open'].includes(process.env.ASSESSMENT_REGISTRATION ?? '');
 
 /** Saved answers in the form the engine takes. */
@@ -45,14 +39,14 @@ const engineAnswers = (answers) => answers.map(({ itemId, status, category, opti
 const givenAnswer = ({ status, category, optionId }) => ({ status, ...(status === 'answered' && { value: optionId ?? String(category) }) });
 
 /** `bank` is another bank only in tests and comparisons. */
-export function createEngine(mode, now = Date.now, bank = FINAL_BANK) {
+export function createEngine(now = Date.now, bank = FINAL_BANK) {
   const built = buildItemModel(createCareerConfig(), bank.questions);
   if (!built.ok) throw new Error(built.message);
   const { model } = built;
   const validated = validateQuestionBank(bank.questions, model.config);
   if (!validated.ok) throw new Error('The question bank is not valid.');
   const questionBank = validated.bank;
-  const { policy, policyHash } = createAdaptiveEngine(model, ['demonstration', 'beta'].includes(mode) ? devDraftPolicy() : studentPolicy(), 'setup');
+  const { policy, policyHash } = createAdaptiveEngine(model, devDraftPolicy(), 'setup');
   const sessions = new MemorySessionStore();
   const service = new AssessmentService({ model, bank: questionBank, policy, store: sessions, now, limits: { idleMs: RESUME_MS, maxSessions: 1000 } });
   const { components, fingerprint } = buildDataManifest({ bank: questionBank, configuration: model.config, policy });

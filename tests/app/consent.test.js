@@ -14,10 +14,8 @@ import * as authRoute from '../../src/app/api/auth/[action]/route.js';
 import * as consentRoute from '../../src/app/api/consent/route.js';
 import * as profileRoute from '../../src/app/api/profile/route.js';
 import { isTestResult } from '../../src/lib/result.js';
-import { createAssessment } from '../../src/server/assessment/assessment.js';
-import { assessmentMode } from '../../src/server/assessment/engine.js';
 import { assessmentAttempt, neonUser, studentConsent, studentProfile, userProfile } from '../../src/server/db/schema/index.js';
-import { currentNotice, NOTICES, onboardingOpen, TERMS_VERSION } from '../../src/server/people/consent.js';
+import { currentNotice, NOTICES, TERMS_VERSION } from '../../src/server/people/consent.js';
 import { browser } from './browser.js';
 import { NEON_TABLES, startNeonAuth } from './fake-neon-auth.js';
 import { ACCEPTED, addCollege, addRelease, addUser, begin, createDatabase, databaseError, DAY, day, newPhone } from './helpers.js';
@@ -27,7 +25,6 @@ let client;
 let db;
 let neon;
 beforeAll(async () => {
-  process.env.ASSESSMENT_MODE = 'demonstration';
   ({ client, db } = await createDatabase());
   globalThis.__devtrackDb = { db };
   neon = startNeonAuth(client);
@@ -250,10 +247,7 @@ describe('the history', () => {
 describe('registration of real students', () => {
   const act = (who, action, body) => who.send(authRoute.POST, { params: { action }, body });
 
-  it('is open with the approved notice, while the survey itself stays closed', async () => {
-    vi.stubEnv('ASSESSMENT_MODE', '');
-    expect(TERMS_VERSION).not.toMatch(/^draft-/);
-    expect(onboardingOpen()).toBe(true);
+  it('needs no setting: whoever registers and accepts the notice can take the survey, and its result is marked', async () => {
     const email = `${randomUUID()}@example.com`;
     const who = browser();
     expect((await act(who, 'send-login-code', { email })).status).toBe(200);
@@ -263,25 +257,8 @@ describe('registration of real students', () => {
     expect((await save({ acceptedVersion: TERMS_VERSION })).status).toBe(200);
     const [{ id }] = await db.select().from(neonUser).where(eq(neonUser.email, email));
     expect(await consents(id)).toMatchObject([{ termsVersion: TERMS_VERSION }]);
-    // The routes keep the survey as it was first set up in this file, for the demonstration. This one is set up like the live site's.
-    const survey = createAssessment({ db, mode: assessmentMode() });
-    expect(survey.availability()).toMatchObject({ available: false, registrationOpen: false });
-    await expect(survey.startAttempt({ userId: id, input: { acknowledged: true } })).rejects.toMatchObject({ code: 'RELEASE_BLOCKED' });
-    expect(await attemptsOf(id)).toEqual([]);
-  });
-
-  it('the beta opens the survey, only after the consent, and marks its result', async () => {
-    for (const mode of ['Beta', 'beta ', 'student', '']) { vi.stubEnv('ASSESSMENT_MODE', mode); expect(assessmentMode()).toBe('student'); }
-    vi.stubEnv('ASSESSMENT_MODE', 'beta');
-    const survey = createAssessment({ db, mode: assessmentMode() });
-    expect(survey.availability()).toMatchObject({ available: true, registrationOpen: true });
-    const [who, without] = [await person(), await person({ consent: OLD })];
-    await expect(survey.startAttempt({ userId: without.userId, input: { acknowledged: true } })).rejects.toMatchObject({ code: 'CONSENT_REQUIRED' });
-    const { attemptId, session } = await survey.startAttempt({ userId: who.userId, input: { acknowledged: true } });
-    expect(session.question.draft).toBe(true);
-    await survey.finishAttempt({ userId: who.userId, attemptId });
-    expect(isTestResult((await survey.readResult({ userId: who.userId, attemptId })).result)).toBe(true);
-    const closed = createAssessment({ db, mode: 'beta', canStart: () => false });
-    expect(closed.availability()).toMatchObject({ available: true, registrationOpen: false });
+    const { attemptId } = (await who.send(assessmentRoute.POST, { body: { acknowledged: true } })).body;
+    expect((await who.send(finishRoute.POST, { params: { attemptId }, body: {} })).status).toBe(200);
+    expect(isTestResult((await who.send(resultRoute.GET, { method: 'GET', params: { attemptId } })).body)).toBe(true);
   });
 });

@@ -5,18 +5,12 @@
  */
 import { and, eq } from 'drizzle-orm';
 import { ServiceError } from '../../v2/server/assessmentService.ts';
-import { assessmentMode } from '../assessment/engine.js';
 import { studentConsent } from '../db/schema/index.js';
 import { NOTICES, TERMS_VERSION } from './notices.js';
 
 export { NOTICES, TERMS_VERSION };
 /** What the pages show. */
 export const currentNotice = () => ({ version: TERMS_VERSION, text: NOTICES[TERMS_VERSION] });
-
-/** Nobody can register as a student with a draft notice, except in the development demonstration. */
-export const onboardingOpen = (version = TERMS_VERSION) => assessmentMode() === 'demonstration' || !version.startsWith('draft-');
-export const ONBOARDING_CLOSED = 'Student accounts are not open yet. Please come back later.';
-export const onboardingClosed = () => new ServiceError('REGISTRATION_CLOSED', ONBOARDING_CLOSED);
 
 export const consentRequired = () => new ServiceError('CONSENT_REQUIRED', 'Please read and accept the current consent notice first.');
 
@@ -27,11 +21,9 @@ export async function hasConsent(db, userId) {
 }
 
 /**
- * Saves that this student accepts `version`, the one their page showed. Accepting it again keeps the first time. Every new
- * student comes through here, so this also keeps registration closed.
+ * Saves that this student accepts `version`, the one their page showed. Accepting it again keeps the first time.
  */
 export async function saveConsent(db, { userId, version }) {
-  if (!onboardingOpen()) throw onboardingClosed();
   if (version !== TERMS_VERSION) throw new ServiceError('CONFLICT', 'The consent notice has changed. Please reload this page and read it again.');
   await db.insert(studentConsent).values({ userId, termsVersion: version }).onConflictDoNothing();
   return { version };

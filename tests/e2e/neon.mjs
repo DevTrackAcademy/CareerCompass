@@ -46,7 +46,7 @@ const two = connect();
 let server;
 async function startApp(changes = {}) {
   assert(await fetch(SITE).then(() => false, () => true), `something already uses ${SITE}`);
-  server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', 'localhost', '-p', new URL(SITE).port], { stdio: 'ignore', env: { ...process.env, ASSESSMENT_MODE: 'demonstration', ASSESSMENT_REGISTRATION: '', ...changes } });
+  server = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '-H', 'localhost', '-p', new URL(SITE).port], { stdio: 'ignore', env: { ...process.env, ASSESSMENT_REGISTRATION: '', ...changes } });
   for (let i = 0; i < 60; i++) {
     const response = await fetch(SITE).catch(() => undefined);
     if (response) return response;
@@ -139,7 +139,7 @@ try {
   const [answering, finishing, trying, journey, other, busy, early, late, waiting, changing, ...closing] = people;
 
   // The release that the application itself uses. Attempts below that are made without the application hold invented answers.
-  const engine = createEngine('demonstration');
+  const engine = createEngine();
   const { release } = engine;
   const releaseId = await ensureRelease(db, release);
   const attempt = async (d, who) => ({ attemptId: (await begin(d, who.id, releaseId)).attempt.id, userId: who.id, releaseId });
@@ -677,42 +677,6 @@ try {
     assert.equal(ok(await early.api('GET', '/attempts')).attempts.length, 1);
   });
 
-  await check('student mode is closed: no survey, no student registration, invited people still register, results and stage insights stay readable', async () => {
-    const [{ attemptId }] = ok(await busy.api('GET', '/attempts')).attempts;
-    const releases = async () => (await db.select({ id: assessmentRelease.id }).from(assessmentRelease)).length;
-    const before = await releases();
-    assert(!(await early.page('/profile')).includes('>Beta<'), 'no banner above the pages');
-    await stopApp();
-    await startApp({ ASSESSMENT_MODE: '' });
-    const refused = await early.api('POST', '/assessment', { acknowledged: true });
-    assert.deepEqual([refused.status, refused.code], [503, 'RELEASE_BLOCKED']);
-    assert((await early.page('/survey/intro')).includes('The Career Compass Test is not open yet'));
-    assert.deepEqual(ok(await journey.api('GET', `/attempts/${done.attemptId}/result`)), done.result);
-    // The engine shows no draft question in this mode, so these can only be the copies that were saved with the result.
-    for (const stage of [1, 3, 5]) assert.match(await journey.page(`/survey/${done.attemptId}/insights/${stage}`), new RegExp(`Stage (<!-- -->)?${stage}(<!-- -->)? completed`), `insight ${stage} stays readable`);
-    assert((await journey.page(`/results/${done.attemptId}`)).includes('See the insights after each stage'));
-    assert.equal(await releases(), before);
-
-    // The notice is a draft, so nobody becomes a student either. Only an invited person can register.
-    if (TERMS_VERSION.startsWith('draft-')) {
-      const closed = ({ status, code }) => assert.deepEqual([status, code], [503, 'REGISTRATION_CLOSED']);
-      const { email, password, inbox } = invited;
-      const users = async (address) => (await db.select({ id: neonUser.id }).from(neonUser).where(eq(neonUser.email, address))).length;
-      closed(await invited.act('sign-up', { name: 'Dummy Student', email, password }));
-      assert.equal(await users(email), 0);
-      for (const provider of ['google', 'github']) closed(await invited.act('social', { provider }));
-      assert((await invited.open('/signup')).text.includes('Student accounts are not open yet'));
-      closed(await unfinished.api('PUT', '/profile', { ...DETAILS, phoneNumber: unfinished.phone, unlistedCollegeName: 'Dummy College' }));
-      assert((await unfinished.page('/onboarding')).includes('Student accounts are not open yet'));
-      assert.equal((await db.select().from(userProfile).where(eq(userProfile.userId, unfinished.id))).length, 0);
-      const { link } = await createInvitation(db, { actor: null, input: parseInvitation({ role: 'super_admin', name: 'Dummy Super Admin', email }) });
-      assert.equal(await accept({ ...invited, inbox }, link), 'super_admin');
-      assert.equal(await where(invited, '/login'), '/admin');
-    }
-    await stopApp();
-    await startApp();
-    ok(await busy.api('GET', `/attempts/${attemptId}`));
-  });
 } finally {
   if (server) await stopApp().catch(() => {});
   await two.close();

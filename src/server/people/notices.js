@@ -2,7 +2,7 @@
 
 /**
  * Every notice that was ever shown. Never change or remove one: without its text, a saved version proves nothing. A new
- * text gets a new version. "draft-" means that it has no privacy and legal approval; see onboardingOpen in consent.js.
+ * text gets a new version. "draft-" marks the texts from before the Founder approved one.
  */
 export const NOTICES = {
   'draft-2026-12-27':

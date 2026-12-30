@@ -10,7 +10,7 @@ import { changeAnswer, finishSurvey, readAnswers, readEarlier, readSurvey, sendA
 
 const STAGES = 5;
 /** The survey itself cannot go on. Every other error leaves the question on screen, to be sent again. */
-const ENDING = ['SESSION_NOT_FOUND', 'SESSION_EXPIRED', 'VERSION_CHANGED', 'RELEASE_BLOCKED'];
+const ENDING = ['SESSION_NOT_FOUND', 'SESSION_EXPIRED', 'VERSION_CHANGED'];
 /** The server is ahead of this page, for example because of a second tab: load where it is now. */
 const BEHIND = {
   ANSWER_CONFLICT:

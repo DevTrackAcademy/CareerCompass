@@ -9,8 +9,7 @@ import { loadActor } from './access.js';
 import { limiter } from './api.js';
 import { appOrigin, callNeonAuth, loginNote, noLoginNote } from './auth.js';
 import { getDb } from './db/client.js';
-import { neonAccount, neonUser } from './db/schema/index.js';
-import { onboardingClosed, onboardingOpen } from './people/consent.js';
+import { neonAccount } from './db/schema/index.js';
 import { readInvitation } from './people/invitations.js';
 import { parseToken } from './people/requests.js';
 
@@ -35,15 +34,15 @@ const SENDS_EMAIL = ['send-login-code', 'sign-up', 'send-code', 'request-reset']
 // 27 December 2026), so guessing passwords must be stopped in front of the application, for example with AWS WAF.
 const ACTIONS = {
   // Students log in with a code from an email. For a new email address, Neon creates the account with the first code.
-  'send-login-code': { fields: ['email'], check: mayUseCode, path: 'email-otp/send-verification-otp', body: ({ email }) => ({ email: clean(email), type: 'sign-in' }) },
-  'sign-in-code': { fields: ['email', 'code'], check: mayUseCode, path: 'sign-in/email-otp', body: ({ email, code }) => ({ email: clean(email), otp: code }), note: 'code' },
+  'send-login-code': { fields: ['email'], path: 'email-otp/send-verification-otp', body: ({ email }) => ({ email: clean(email), type: 'sign-in' }) },
+  'sign-in-code': { fields: ['email', 'code'], path: 'sign-in/email-otp', body: ({ email, code }) => ({ email: clean(email), otp: code }), note: 'code' },
   // Passwords are for staff and Super Admins, who register with an invitation.
   'sign-up': { fields: ['name', 'email', 'password', 'token'], check: mustBeInvited, path: 'sign-up/email', body: ({ name, email, password }) => ({ name: name.trim(), email: clean(email), password }) },
   'send-code': { fields: ['email'], path: 'email-otp/send-verification-otp', body: ({ email }) => ({ email: clean(email), type: 'email-verification' }) },
   'verify-email': { fields: ['email', 'code'], path: 'email-otp/verify-email', body: ({ email, code }) => ({ email: clean(email), otp: code }) },
   'sign-in': { fields: ['email', 'password'], path: 'sign-in/email', body: ({ email, password }) => ({ email: clean(email), password }), note: 'password' },
-  // Google or GitHub sends the visitor to /dashboard, where proxy.js finishes the login.
-  social: { fields: ['provider'], check: mustBeOpen, path: 'sign-in/social', body: ({ provider }) => ({ provider, callbackURL: `${appOrigin()}/dashboard`, errorCallbackURL: `${appOrigin()}/login` }) },
+  // Google and GitHub create an account at the first login, and only students may use them. They send the visitor to /dashboard, where proxy.js finishes the login.
+  social: { fields: ['provider'], path: 'sign-in/social', body: ({ provider }) => ({ provider, callbackURL: `${appOrigin()}/dashboard`, errorCallbackURL: `${appOrigin()}/login` }) },
   'request-reset': { fields: ['email'], path: 'email-otp/request-password-reset', body: ({ email }) => ({ email: clean(email) }) },
   'reset-password': { fields: ['email', 'code', 'password'], path: 'email-otp/reset-password', body: ({ email, code, password }) => ({ email: clean(email), otp: code, password }) },
   'remove-logins': { fields: [], run: removeLogins },
@@ -72,37 +71,19 @@ export function parseAction(name, body) {
   return known && fields.every((field) => FIELDS[field](body[field])) ? body : undefined;
 }
 
-/** Google and GitHub create an account at the first login, and only students may use them. */
-function mustBeOpen() {
-  if (!onboardingOpen()) throw onboardingClosed();
-}
-
 /** Only someone with an open invitation can register with a password, and only with the invited email. */
 async function mustBeInvited({ email, token }) {
   const invited = token && (await readInvitation(getDb(), { token }));
   if (invited && invited.email === clean(email)) return;
-  mustBeOpen();
   throw new ServiceError('LOGIN_REFUSED', 'Please create your account with a code sent to your email.');
-}
-
-/**
- * While student accounts are closed, a code must not create one. An unknown email then gets the same answers as a known one,
- * but no email is sent and no code works.
- */
-async function mayUseCode({ email, code }) {
-  if (onboardingOpen()) return true;
-  const [known] = await getDb().select({ id: neonUser.id }).from(neonUser).where(eq(neonUser.email, clean(email)));
-  if (!known && code) throw refusal('INVALID_OTP');
-  return Boolean(known);
 }
 
 /** Runs the action. Returns { body, cookies }. The reply never holds a session token, so no script can read one. */
 export async function runAction(name, { request, input }) {
   const { path, body, run, check, note } = ACTIONS[name];
   if (run) return run(request);
-  // Before the check, so that an unknown address gets the same answers as a known one.
   if (SENDS_EMAIL.includes(name)) countEmail(clean(input.email));
-  if ((await check?.(input)) === false) return { body: {}, cookies: [] };
+  await check?.(input);
   const { ok, status, code, data, cookies } = await callNeonAuth(request, path, body(input));
   if (ok && note) cookies.push(loginNote(note, data.token));
   if (name === 'sign-out') cookies.push(noLoginNote());

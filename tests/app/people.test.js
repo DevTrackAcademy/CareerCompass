@@ -39,7 +39,6 @@ let neon;
 /** A Super Admin. */
 let boss;
 beforeAll(async () => {
-  process.env.ASSESSMENT_MODE = 'demonstration';
   ({ client, db } = await createDatabase());
   globalThis.__devtrackDb = { db };
   neon = startNeonAuth(client);
@@ -698,6 +697,18 @@ describe('invitations', () => {
     // Used up.
     expect((await accept(browser(), token)).code).toBe('INVITATION_INVALID');
     expect((await open(token)).status).toBe(410);
+  });
+
+  it('a password account needs the secret link and the invited email', async () => {
+    const { collegeId } = await campus();
+    const email = `${randomUUID()}@example.com`;
+    const token = tokenOf((await invite(boss, { email, collegeId })).body.link);
+    const account = { name: 'New Staff', email, password };
+    const signUp = async (more) => (await act(browser(), 'sign-up', { ...account, ...more })).code;
+    expect(await signUp()).toBe('LOGIN_REFUSED');
+    expect(await signUp({ email: `${randomUUID()}@example.com`, token })).toBe('LOGIN_REFUSED');
+    expect(await signUp({ token: 'x'.repeat(43) })).toBe('INVITATION_INVALID');
+    expect((await act(browser(), 'sign-up', { ...account, email: email.toUpperCase(), token })).status).toBe(200);
   });
 
   it('the first Super Admin comes from the script, and staff always need a college', async () => {

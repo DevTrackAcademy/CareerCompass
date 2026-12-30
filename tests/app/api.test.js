@@ -24,7 +24,6 @@ let client;
 let db;
 
 beforeAll(async () => {
-  process.env.ASSESSMENT_MODE = 'demonstration';
   ({ client, db } = await createDatabase());
   neon = startNeonAuth(client);
   globalThis.__devtrackDb = { db };
@@ -90,7 +89,7 @@ const endedDaysAgo = (attemptId, days) => change(attemptId, { closedAt: new Date
 describe('a complete survey', () => {
   it('start, answer, resume, complete, result, feedback, history', async () => {
     const who = await student();
-    expect((await who.overview()).body).toMatchObject({ available: true, mode: 'demonstration', maxQuestions: 50, activeAttempt: null });
+    expect((await who.overview()).body).toMatchObject({ registrationOpen: true, mode: 'demonstration', maxQuestions: 50, activeAttempt: null });
     const { attemptId, session } = await begin(who);
     expect(session).toMatchObject({ state: 'in_progress', answered: 0, question: { position: 0, draft: true } });
 
@@ -218,7 +217,7 @@ describe('how a survey ends', () => {
 });
 
 describe('stage insights', () => {
-  const service = () => createAssessment({ db, mode: 'demonstration' });
+  const service = () => createAssessment({ db });
 
   it('open after each stage, again after a refresh or a new login, and the survey goes on', async () => {
     const who = await student();
@@ -268,14 +267,13 @@ describe('stage insights', () => {
     expect((await service().readInsight({ userId: who.id, attemptId, stage: 1 })).insight.answered).toBe(10);
   });
 
-  it('nobody else can open them, and during a survey none opens with other questions or in student mode', async () => {
+  it('nobody else can open them, and during a survey none opens with other questions', async () => {
     const [who, other] = [await student(), await student()];
     const { attemptId, session } = await begin(who);
     for (let i = 0, next = session; i < 10; i++) ({ session: next } = (await who.answer(attemptId, choose(next.question))).body);
     const read = (userId = who.id) => service().readInsight({ userId, attemptId, stage: 1 });
     expect((await read()).insight.stage).toBe(1);
     await expect(read(other.id)).rejects.toMatchObject({ code: 'SESSION_NOT_FOUND' });
-    await expect(createAssessment({ db, mode: 'student' }).readInsight({ userId: who.id, attemptId, stage: 1 })).rejects.toMatchObject({ code: 'RELEASE_BLOCKED' });
     const { releaseId } = await storedAttempt(attemptId);
     await change(attemptId, { releaseId: await addRelease(db) });
     await expect(read()).rejects.toMatchObject({ code: 'VERSION_CHANGED' });
@@ -285,7 +283,7 @@ describe('stage insights', () => {
     await expect(read(other.id)).rejects.toMatchObject({ code: 'SESSION_NOT_FOUND' });
   });
 
-  it('are saved with the result: after new questions, new engine code or a closed gate they stay exactly the same', async () => {
+  it('are saved with the result: after new questions or new engine code they stay exactly the same', async () => {
     const who = await student();
     const { attemptId, session } = await begin(who);
     const live = {};
@@ -302,7 +300,6 @@ describe('stage insights', () => {
 
     await change(attemptId, { releaseId: await addRelease(db, { engineVersion: 'v0-long-gone', bankVersion: 'long-gone' }) });
     expect(await everyStage(service())).toEqual(before);
-    expect(await everyStage(createAssessment({ db, mode: 'student' }))).toEqual(before);
 
     // They lie beside the result and are not mixed into it.
     const [{ result: { stageInsights, ...result } }] = await db.select().from(assessmentResult).where(eq(assessmentResult.attemptId, attemptId));
@@ -350,7 +347,7 @@ describe('questions are never saved', () => {
     const [{ result: record }] = await db.select().from(assessmentResult).where(eq(assessmentResult.attemptId, attemptId));
     expect(found(record)).toEqual([]);
 
-    const engine = createEngine('demonstration');
+    const engine = createEngine();
     const own = engine.withAttempt({ ...(await storedAttempt(attemptId)), answers: await storedAnswers(attemptId) }, (token) => engine.service.getResult(token));
     if (stop({ stage: 1, position: 20 }) === false) expect(found(own)).toHaveLength(3);
     expect((await who.result(attemptId)).body).toEqual(JSON.parse(JSON.stringify(own)));
@@ -362,7 +359,7 @@ describe('questions are never saved', () => {
     await answerAll(who, attemptId, session, choose);
     const { body: before } = await who.result(attemptId);
     expect([before.learning.length, before.experience.length]).toEqual([2, 1]);
-    const { componentHashes } = createEngine('demonstration').release;
+    const { componentHashes } = createEngine().release;
     const moveTo = async (hashes) => {
       const releaseId = await addRelease(db, { componentHashes: hashes });
       await change(attemptId, { releaseId });
@@ -378,7 +375,7 @@ describe('questions are never saved', () => {
 });
 
 describe('feedback', () => {
-  const service = () => createAssessment({ db, mode: 'demonstration' });
+  const service = () => createAssessment({ db });
   const ownerOf = async (who, attemptId) => ({ attemptId, userId: who.id, releaseId: (await storedAttempt(attemptId)).releaseId });
   /** A completed survey with a result that puts a direction forward. Only `answered` really answers all of its questions. */
   async function finished({ answered = false, result = RESULT } = {}) {
@@ -522,7 +519,7 @@ describe('early completion', () => {
 });
 
 describe('"Finish now" at the closing questions', () => {
-  const service = () => createAssessment({ db, mode: 'demonstration' });
+  const service = () => createAssessment({ db });
   const isClosing = (question) => question.stage > 5;
   /** Answers a survey until `left` closing questions remain. The same seed asks the same questions. */
   async function closingWith(left, seed) {
@@ -773,7 +770,7 @@ describe('attempts that cannot continue', () => {
 
   it('30 days without use are counted from the last answer', async () => {
     let time = Date.now();
-    const assessment = createAssessment({ db, mode: 'demonstration', now: () => time });
+    const assessment = createAssessment({ db, now: () => time });
     const userId = await addUser(db);
     const { attemptId, session } = await assessment.startAttempt({ userId, input: { acknowledged: true } });
     time += 29 * DAY;
@@ -795,7 +792,7 @@ describe('new surveys closed', () => {
     await who.answer(attemptId, choose(session.question));
     close();
     const { body } = await who.overview();
-    expect(body).toMatchObject({ available: true, registrationOpen: false, activeAttempt: { attemptId, session: { answered: 1 } } });
+    expect(body).toMatchObject({ registrationOpen: false, activeAttempt: { attemptId, session: { answered: 1 } } });
     const again = await who.start();
     expect([again.status, again.body.attemptId]).toEqual([200, attemptId]);
     expect((await who.answers(attemptId)).body.answers).toHaveLength(1);
@@ -831,47 +828,16 @@ describe('new surveys closed', () => {
     await begin(fresh);
   });
 
-  it('only an empty value or "open" allows new surveys, and that never opens student mode', async () => {
+  it('only an empty value or "open" allows new surveys', async () => {
     const { registrationOpen } = await import('../../src/server/assessment/engine.js');
     const read = (value) => { vi.stubEnv('ASSESSMENT_REGISTRATION', value); return registrationOpen(); };
     expect([undefined, '', 'open'].map(read)).toEqual([true, true, true]);
     expect(['closed', 'close', 'Open', 'false', ' '].map(read)).toEqual(Array(5).fill(false));
-    const who = await addUser(db);
-    const assessment = createAssessment({ db, mode: 'student', canStart: () => true });
-    expect(assessment.availability()).toMatchObject({ available: false, registrationOpen: false });
-    await expect(assessment.startAttempt({ userId: who, input: { acknowledged: true } })).rejects.toMatchObject({ code: 'RELEASE_BLOCKED' });
   });
 });
 
-describe('student mode', () => {
-  it('stays closed and saves nothing, also for an attempt that exists', async () => {
-    const releases = (await db.select().from(assessmentRelease)).length;
-    const closed = createAssessment({ db, mode: 'student' });
-    const who = await student();
-    const { attemptId } = await begin(who);
-    const { userId } = await storedAttempt(attemptId);
-    expect(closed.availability()).toMatchObject({ available: false, mode: 'student', consent: null });
-    const blocked = { code: 'RELEASE_BLOCKED' };
-    await expect(closed.startAttempt({ userId, input: { acknowledged: true } })).rejects.toMatchObject(blocked);
-    await expect(closed.readAttempt({ userId, attemptId })).rejects.toMatchObject(blocked);
-    await expect(closed.finishAttempt({ userId, attemptId })).rejects.toMatchObject(blocked);
-    expect(await closed.activeAttempt({ userId })).toBeNull();
-    expect((await storedAttempt(attemptId)).status).toBe('in_progress');
-    expect(await db.select().from(assessmentRelease)).toHaveLength(releases);
-  });
-
-  it('is the default, and only the exact word opens the demonstration', async () => {
-    const { assessmentMode } = await import('../../src/server/assessment/engine.js');
-    const modes = [undefined, '', 'student', 'Demonstration', 'true'].map((value) => {
-      vi.stubEnv('ASSESSMENT_MODE', value);
-      return assessmentMode();
-    });
-    vi.unstubAllEnvs();
-    expect(modes).toEqual(Array(5).fill('student'));
-    expect(assessmentMode()).toBe('demonstration');
-  });
-
-  it('marks the saved development release', async () => {
+describe('the saved release', () => {
+  it('is marked as one with draft questions', async () => {
     const [release] = await db.select().from(assessmentRelease).where(eq(assessmentRelease.engineVersion, 'v2-dev-1'));
     expect(release).toMatchObject({ mode: 'demonstration', bankVersion: expect.any(String) });
   });

@@ -14,8 +14,8 @@ import { addUser, createDatabase } from './helpers.js';
 import { TERMS_VERSION } from '../../src/server/people/consent.js';
 
 const ORIGINAL = { version: 'original', questions: createSampleQuestionBank() };
-const original = createEngine('demonstration', Date.now, ORIGINAL);
-const final = createEngine('demonstration');
+const original = createEngine(Date.now, ORIGINAL);
+const final = createEngine();
 const questions = FINAL_BANK.questions.questions;
 
 /** A question without its wording and version. */
@@ -41,13 +41,12 @@ describe('final bank: data', () => {
     expect(questions.map(withoutWording)).toEqual(JSON.parse(JSON.stringify(ORIGINAL.questions.questions)).map(withoutWording));
   });
 
-  it('is a release of its own, on the same rules, and stays closed to students', () => {
+  it('is a release of its own, on the same rules', () => {
     const [a, b] = [original.release, final.release];
     expect(b.fingerprint).toBe('8906640252eabb0d611c612ce1209846de781e4aaa81cea6cf01a2ef2081edeb');
     expect(a.fingerprint).not.toBe(b.fingerprint);
     expect({ ...b.componentHashes, questionBank: '' }).toEqual({ ...a.componentHashes, questionBank: '' });
     expect(b).toMatchObject({ mode: 'demonstration', policyHash: a.policyHash, engineVersion: a.engineVersion, bankVersion: FINAL_BANK.version });
-    expect(createEngine('student').service.availability().available).toBe(false);
   });
 });
 
@@ -91,7 +90,7 @@ describe('final bank: behaviour', () => {
     const b = run(final, seed, style, stopAfter);
     expect(logic(b)).toEqual(logic(run(original, seed, style, stopAfter)));
     // The same seed and answers always give the same survey and result, in a new engine too.
-    expect(run(createEngine('demonstration'), seed, style, stopAfter)).toEqual(b);
+    expect(run(createEngine(), seed, style, stopAfter)).toEqual(b);
   });
 
   it('sends the browser the final wording, and nothing about how an answer is used', () => {
@@ -118,7 +117,7 @@ describe('final bank: beside a release that is already saved', () => {
     const userId = await addUser(db);
     const { attempt } = await startAttempt(db, { userId, releaseId: oldId, attempt: original.newSession({ acknowledged: true }), termsVersion: TERMS_VERSION });
 
-    const assessment = createAssessment({ db, mode: 'demonstration' });
+    const assessment = createAssessment({ db });
     await expect(assessment.readAttempt({ userId, attemptId: attempt.id })).rejects.toMatchObject({ code: 'VERSION_CHANGED' });
     const { attemptId } = await assessment.startAttempt({ userId, input: { acknowledged: true } });
     const rows = await db.select().from(assessmentAttempt).where(eq(assessmentAttempt.userId, userId));

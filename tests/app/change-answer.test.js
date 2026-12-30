@@ -16,10 +16,9 @@ import { addUser, createDatabase } from './helpers.js';
 let neon;
 let client;
 let db;
-const engine = createEngine('demonstration');
+const engine = createEngine();
 
 beforeAll(async () => {
-  process.env.ASSESSMENT_MODE = 'demonstration';
   ({ client, db } = await createDatabase());
   neon = startNeonAuth(client);
   globalThis.__devtrackDb = { db };

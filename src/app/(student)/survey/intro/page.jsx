@@ -21,11 +21,11 @@ export default async function Page() {
   });
   // A student has one survey at a time, and can continue it while new ones are closed.
   if (data.active) redirect(`/survey/${data.active.attemptId}`);
-  if (!data.registrationOpen) return <SurveyProblem error={{ code: data.available ? 'REGISTRATION_CLOSED' : 'RELEASE_BLOCKED', message: data.message }} />;
+  if (!data.registrationOpen) return <SurveyProblem error={{ code: 'REGISTRATION_CLOSED', message: data.message }} />;
   if (data.next.waitUntil) {
     const { attemptId } = data.latest;
     return <WaitingPage attemptId={attemptId} hasInsights={await hasInsights({ userId, attemptId })} {...data.next} />;
   }
   if (!(await withRetry(() => hasConsent(getDb(), userId)))) return <ConsentPage notice={currentNotice()} />;
-  return <SurveyIntroPage consent={data.consent} cooldownDays={data.cooldownDays} />;
+  return <SurveyIntroPage cooldownDays={data.cooldownDays} />;
 }

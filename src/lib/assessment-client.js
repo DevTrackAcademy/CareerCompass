@@ -3,7 +3,7 @@ import { call } from './api-client.js';
 
 const at = (attemptId, rest = '') => `/attempts/${encodeURIComponent(attemptId)}${rest}`;
 
-export const startSurvey = (consentVersion) => call('POST', '/assessment', { acknowledged: true, ...(consentVersion && { consentVersion }) });
+export const startSurvey = () => call('POST', '/assessment', { acknowledged: true });
 export const readSurvey = (attemptId) => call('GET', at(attemptId));
 export const readAnswers = (attemptId) => call('GET', at(attemptId, '/answers'));
 /** { session, earlier }: the same state, and the question at an earlier `position` with its answer. */

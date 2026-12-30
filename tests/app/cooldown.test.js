@@ -28,7 +28,6 @@ let neon;
 let boss;
 let releaseId;
 beforeAll(async () => {
-  process.env.ASSESSMENT_MODE = 'demonstration';
   ({ client, db } = await createDatabase());
   globalThis.__devtrackDb = { db };
   neon = startNeonAuth(client);
@@ -101,7 +100,7 @@ describe('30 days after a survey', () => {
   it('the pages show the same moment as the start applies', async () => {
     const who = await studentAt();
     await who.complete(await who.start(day(0)), day(0));
-    const at = (now) => createAssessment({ db, mode: 'demonstration', now: () => now.getTime() }).nextStart({ userId: who.userId });
+    const at = (now) => createAssessment({ db, now: () => now.getTime() }).nextStart({ userId: who.userId });
     expect(await at(day(0))).toEqual({ waitUntil: day(30).toISOString(), remaining: '30 days', extra: false });
     expect(await at(before(day(30)))).toEqual({ waitUntil: day(30).toISOString(), remaining: 'less than 1 hour', extra: false });
     expect(await at(day(30))).toEqual({ waitUntil: null, remaining: null, extra: false });
@@ -295,7 +294,7 @@ describe('an exception', () => {
   it('is not used up by a start that fails', async () => {
     const who = await waiting();
     await grant(who);
-    const failing = createAssessment({ db, mode: 'demonstration', canStart: () => false });
+    const failing = createAssessment({ db, canStart: () => false });
     await expect(failing.startAttempt({ userId: who.userId, input: { acknowledged: true } })).rejects.toMatchObject({ code: 'REGISTRATION_CLOSED' });
     // The database refuses the attempt itself, after the exception was read.
     const [{ id }] = await attemptsOf(who);

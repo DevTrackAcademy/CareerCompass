@@ -1,4 +1,4 @@
-/** The warning beside every result that comes from the draft questions (ASSESSMENT_MODE=beta or demonstration). */
+/** The warning beside every result that comes from the draft questions. */
 const TEST_WARNING = 'Beta — questions and results are not final';
 
 const colors = 'bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone';

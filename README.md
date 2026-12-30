@@ -78,7 +78,7 @@ You need Node.js 24 and a Neon project with a **development** branch.
    npm ci --ignore-scripts
    ```
 2. Turn on Neon Auth for the development branch. The migrations need it.
-3. Copy `.env.example` to `.env.local` and fill it in. `ASSESSMENT_MODE=demonstration` opens student registration and the survey on your computer.
+3. Copy `.env.example` to `.env.local` and fill it in.
 4. Create the tables:
    ```
    npm run db:migrate
@@ -101,7 +101,6 @@ You need Node.js 24 and a Neon project with a **development** branch.
 | `NEON_AUTH_BASE_URL` | address of Neon Auth on the same branch |
 | `NEON_AUTH_COOKIE_SECRET` | signs the login cookie; at least 32 random characters, different for each environment |
 | `APP_URL` | address of the site |
-| `ASSESSMENT_MODE` | `demonstration` opens the test with draft questions, for development only; `beta` opens it on the live site, marked as a beta; otherwise it stays closed |
 | `ASSESSMENT_REGISTRATION` | `closed` stops new surveys |
 
 Never commit real values. Neon Auth keeps the Google and GitHub credentials, so they are not variables here.
@@ -133,18 +132,20 @@ Use the current AWS Amplify, not the older "Amplify Hosting", whose guide covers
 
 1. Create a production branch in Neon, turn on Neon Auth for it, and add the address of the site to its trusted domains.
    In Neon Auth, email verification must use a **code**, not a link, and be sent at sign-up and at login. Sign-up must stay enabled. Turn off organizations, magic links, phone login and "Allow Localhost": the application does not use them.
-2. Set `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` and `APP_URL` in Amplify. `APP_URL` must be the exact public address, or every login and every change is refused. Leave `ASSESSMENT_MODE` empty, or set it to `beta` to open the labelled beta.
+2. Set `DATABASE_URL`, `NEON_AUTH_BASE_URL`, `NEON_AUTH_COOKIE_SECRET` and `APP_URL` in Amplify. `APP_URL` must be the exact public address, or every login and every change is refused.
 3. Apply the migrations to that Neon branch with `npm run db:migrate`, from a computer whose `.env.local` names it.
 4. Deploy, then create the first Super Admin as in step 6 above.
 
 One address gets at most three emails a minute, counted by each running copy of the application for itself. Login attempts have no limit. Add a rate limit in front of the application, for example with AWS WAF, before the site is public.
 
-## Before students can use it
+## Still open
+
+The test is open to everyone who registers. These have not been done:
 
 - Expert review of the questions, method sign-off, ethics approval and a pilot
 - Production database, hosting, email sender, and Google and GitHub login with own credentials
 
-Until then the test opens only as a labelled beta or in the development demonstration. Do not fill in approvals to get around this. Anyone who is 18 or older can already register, at a college or not: the Founder approved the consent notice on 2026-12-28.
+Until then every result says that it is not final. Do not describe the test as reviewed or validated.
 
 ## Privacy and responsible use
 
