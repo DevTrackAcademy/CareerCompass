@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { BrandMark } from '@/src/components/BrandMark';
+import { Progress, Working } from '@/src/components/Hairline';
 import { SurveyProblem } from '@/src/components/SurveyProblem';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { changeAnswer, finishSurvey, readAnswers, readEarlier, readSurvey, sendAnswer } from '@/src/lib/assessment-client';
@@ -30,7 +31,7 @@ const newer = (attemptId, session) => (newest?.attemptId === attemptId && newest
 /** For this long after a question appears, the second click of a double click would hit the new question. */
 const DOUBLE_CLICK_MS = 400;
 const asState = ({ data, error }) => ({ data: data && { session: data }, error });
-const isSame = (one, other) => one.status === other.status && one.value === other.value;
+const isSame = (one, other) => one.status === other.status && (one.value ?? null) === (other.value ?? null);
 
 const LOOKING_BACK = {
   answered: 'Already answered. Keep your answer, or choose another one.',
@@ -101,14 +102,14 @@ function Removal({ removal: { change, removes }, question, onKeep, onRemove, foc
         <button
           type="button"
           onClick={onKeep}
-          className={`dta-press px-gutter-md py-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-label text-label-lg ${focusRingClass}`}
+          className={`dta-press px-gutter-md py-2.5 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-label text-label-lg ${focusRingClass}`}
         >
           Keep my answer
         </button>
         <button
           type="button"
           onClick={onRemove}
-          className={`dta-press px-gutter-md py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-label text-label-lg ${focusRingClass}`}
+          className={`dta-press px-gutter-md py-2.5 bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border border-light-outline dark:border-dark-outline font-label text-label-lg ${focusRingClass}`}
         >
           {isSkip ? 'Skip and remove' : 'Change and continue'}
         </button>
@@ -122,9 +123,9 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
   const [session, setSession] = useState(() => newer(attemptId, initialSession));
   // A question from before, with its saved answer, while the student looks back. Without one the open question is shown.
   const [earlier, setEarlier] = useState(null);
-  // The choice stays in this page until the student presses Continue. Then the server saves it.
+  // The choice on screen. Choosing saves it at once; it is still unsaved while the server works, or after an error.
   const [draft, setDraft] = useState(null);
-  // What the page is waiting for: 'continue', 'next', 'skip', 'previous' or 'finish'.
+  // What the page is waiting for: 'answer', 'next', 'skip', 'previous' or 'finish'.
   const [busy, setBusy] = useState(null);
   const [cameBack, setCameBack] = useState(false);
   // A change that would remove answers, until the student agrees or not: { change, kind, removes }.
@@ -133,16 +134,15 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
   const [ending, setEnding] = useState(null);
   const [isReviewOpen, setIsReviewOpen] = useState(false);
   const [review, setReview] = useState({ answers: [], text: '' });
-  const [validationNudge, setValidationNudge] = useState(false);
 
   const submittingRef = useRef(false);
   const shownAtRef = useRef(-Infinity);
-  // The choice at the open question that is not saved yet, while the student looks back.
-  const openDraftRef = useRef(null);
   const removalRef = useRef(null);
   const reviewTriggerRef = useRef(null);
   const drawerCloseRef = useRef(null);
   const finishRef = useRef(null);
+  const headingRef = useRef(null);
+  const shownItemRef = useRef(null);
 
   const { answered, maxQuestions } = session;
   const question = earlier?.question ?? session.question;
@@ -156,25 +156,16 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
     }
   }, [isReviewOpen]);
 
-  const choose = useCallback(
-    (status, value) => {
-      if (submittingRef.current || isLocked) return;
-      shownAtRef.current = -Infinity;
-      setValidationNudge(false);
-      setMessage('');
-      setDraft((current) =>
-        // Pressing Not Tried Yet again takes it back.
-        status !== 'answered' && current?.status === status ? null : { status, ...(value !== undefined && { value }) },
-      );
-    },
-    [isLocked],
-  );
+  // The pressed option is gone when the next question appears, so the focus moves to the new question.
+  useEffect(() => {
+    if (shownItemRef.current !== null && shownItemRef.current !== question.itemId) headingRef.current?.focus();
+    shownItemRef.current = question.itemId;
+  }, [question.itemId]);
 
   const show = useCallback((session, earlier = null) => {
-    const open = openDraftRef.current;
     setSession(session);
     setEarlier(earlier);
-    setDraft(earlier ? earlier.answer : open?.itemId === session.question.itemId ? open.draft : null);
+    setDraft(earlier?.answer ?? null);
     shownAtRef.current = performance.now();
   }, []);
 
@@ -248,17 +239,20 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
 
   const isDoubleClick = () => performance.now() - shownAtRef.current < DOUBLE_CLICK_MS;
 
-  const handleContinue = useCallback(() => {
-    if (submittingRef.current || isDoubleClick()) return;
-    if (!draft) {
-      setValidationNudge(true);
-      window.setTimeout(() => setValidationNudge(false), 260);
-    } else if (earlier && isSame(draft, earlier.answer)) {
-      goOn();
-    } else {
-      save('continue', draft);
-    }
-  }, [draft, earlier, goOn, save]);
+  /** A choice is saved at once, and the next question follows. The saved answer of an earlier question only goes on. */
+  const choose = useCallback(
+    (status, value) => {
+      if (submittingRef.current || isLocked || isDoubleClick()) return;
+      const answer = { status, ...(value !== undefined && { value }) };
+      if (earlier && isSame(answer, earlier.answer)) {
+        goOn();
+        return;
+      }
+      setDraft(answer);
+      save('answer', answer);
+    },
+    [earlier, goOn, isLocked, save],
+  );
 
   const handleSkip = () => {
     if (submittingRef.current || isDoubleClick()) return;
@@ -268,7 +262,6 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
 
   const handlePrevious = () => {
     if (submittingRef.current || isDoubleClick()) return;
-    if (!earlier) openDraftRef.current = { itemId: question.itemId, draft };
     run('previous', () => readEarlier(attemptId, question.position - 1));
   };
 
@@ -304,7 +297,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
     window.setTimeout(() => reviewTriggerRef.current?.focus(), 0);
   }, []);
 
-  // Keyboard shortcuts: 1–9 for the options, Enter to continue, Escape closes review
+  // Keyboard shortcuts: 1–9 choose an option, Escape closes review
   useEffect(() => {
     const onKeyDown = (e) => {
       if (finishRef.current?.open || removalRef.current?.open) return;
@@ -317,6 +310,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
       }
 
       if (!question || e.metaKey || e.ctrlKey || e.altKey) return;
+      // A key that is held down must not answer the next question too.
       if (e.repeat) {
         if (e.key === 'Enter') e.preventDefault();
         return;
@@ -328,23 +322,12 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
           e.preventDefault();
           choose('answered', option.value);
         }
-        return;
-      }
-
-      if (e.key === 'Enter') {
-        const interactive = e.target?.closest?.('button, a');
-        const isSelectedChoice =
-          interactive?.dataset.dtaChoice === 'true' && interactive.getAttribute('aria-pressed') === 'true';
-        // Let the browser press other buttons and links (Exit, Review, unselected options).
-        if (interactive && !isSelectedChoice) return;
-        e.preventDefault();
-        handleContinue();
       }
     };
 
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [choose, handleCloseReview, handleContinue, isReviewOpen, question]);
+  }, [choose, handleCloseReview, isReviewOpen, question]);
 
   if (ending) return <SurveyProblem error={ending} />;
 
@@ -371,33 +354,21 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
     (isLocked
       ? `You have completed stage ${question.stage}, and its insight rests on this answer. You can read it here, but not change it.`
       : isChanged
-        ? 'Press Continue to save your new answer.'
+        ? 'Your new answer is not saved yet. Choose it again to save it.'
         : LOOKING_BACK[earlier.answer.status]);
 
   return (
     <div className="dta-page-transition min-h-(--dta-screen) lg:h-(--dta-screen) lg:overflow-hidden flex flex-col justify-between bg-light-surface dark:bg-dark-surface">
       {/* Minimal Edge-to-Edge Progress Bar + Top Header */}
       <header className="w-full shrink-0">
-        <div
-          className="w-full h-2 bg-light-surface-container-low dark:bg-dark-surface-container-low border-b-2 border-light-outline dark:border-dark-outline overflow-hidden"
-          role="progressbar"
-          aria-label="Assessment progress"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progressPct}
-        >
-          <div
-            className="dta-progress-fill h-full bg-light-primary dark:bg-dark-primary transition-[width] duration-progress-fill ease-progress-fill"
-            style={{ width: `${progressPct}%` }}
-          />
-        </div>
+        <Progress value={progressPct} label="Assessment progress" />
 
         <div className="max-w-5xl mx-auto px-gutter-md md:px-page-margin py-2 lg:py-2.5 flex items-center justify-between gap-gutter-sm sm:gap-gutter-md">
           <div className="flex items-center gap-gutter-sm sm:gap-gutter-md min-w-0">
             <div className="md:shrink-0">
               <BrandMark to="/dashboard" hideSubtitleOnMobile size="sm" />
             </div>
-            <span className="hidden md:block min-w-0 truncate px-3 py-1 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">
+            <span className="hidden md:block min-w-0 truncate px-3 py-1 bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">
               {stageLabel} · {question.stageTitle}
             </span>
           </div>
@@ -407,17 +378,21 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
               type="button"
               disabled={isSubmitting}
               onClick={() => finishRef.current?.showModal()}
-              className={`dta-press inline-flex items-center justify-center gap-gutter-xs px-2.5 sm:px-gutter-md py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm whitespace-nowrap disabled:cursor-not-allowed ${focusRingClass}`}
+              className={`dta-press inline-flex items-center justify-center gap-gutter-xs px-2.5 sm:px-gutter-md py-2 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline whitespace-nowrap disabled:cursor-not-allowed ${focusRingClass}`}
             >
-              <span className={`material-symbols-outlined text-[18px] ${busy === 'finish' ? 'dta-spin-smooth' : ''}`} aria-hidden="true">
-                {busy === 'finish' ? 'progress_activity' : 'flag'}
-              </span>
+              {busy === 'finish' ? (
+                <Working />
+              ) : (
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  flag
+                </span>
+              )}
               <span className="font-label text-label-lg max-sm:sr-only">{busy === 'finish' ? 'Finishing...' : 'Finish Now'}</span>
             </button>
             <button
               type="button"
               onClick={() => router.push('/dashboard')}
-              className={`dta-press inline-flex items-center justify-center gap-gutter-xs px-2.5 sm:px-gutter-md py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm whitespace-nowrap ${focusRingClass}`}
+              className={`dta-press inline-flex items-center justify-center gap-gutter-xs px-2.5 sm:px-gutter-md py-2 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline whitespace-nowrap ${focusRingClass}`}
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 logout
@@ -435,23 +410,23 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
       {/* Single-Viewport Typeform Stage (scrollable gracefully for longer text / smaller screens) */}
       <main
         aria-busy={isSubmitting}
-        className={`flex-1 lg:min-h-0 flex items-center justify-center px-gutter-md md:px-page-margin py-3 lg:py-3 overflow-y-auto transition-opacity duration-150 ${isSubmitting ? 'opacity-60' : ''}`}
+        className={`flex-1 lg:min-h-0 flex items-center justify-center px-gutter-md md:px-page-margin py-3 lg:py-3 overflow-y-auto ${isSubmitting ? 'opacity-60' : ''}`}
       >
         <span role="status" className="sr-only">
           {isSubmitting ? 'Please wait' : ''}
         </span>
         <div
           key={question.itemId}
-          className={`${cameBack ? 'dta-enter-prev' : 'dta-enter-next'} w-full max-w-2xl flex flex-col gap-gutter-md lg:gap-4 my-auto`}
+          className={`${cameBack ? 'dta-rule-back' : 'dta-rule'} w-full max-w-2xl flex flex-col gap-gutter-md lg:gap-4 my-auto`}
           aria-live="polite"
         >
           {/* Question Header */}
           <div className="flex flex-col gap-gutter-xs md:gap-gutter-sm">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border border-light-outline font-mono text-label-sm tabular-nums">
+              <span className="px-2.5 py-0.5 bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border border-light-outline dark:border-dark-outline font-mono text-label-sm tabular-nums">
                 {isClosing ? 'Last questions' : `Stage ${question.stage}/${STAGES}`}
               </span>
-              <span className="px-2.5 py-0.5 rounded-full bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary border border-light-outline font-label text-label-sm">
+              <span className="px-2.5 py-0.5 bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary border border-light-outline dark:border-dark-outline font-label text-label-sm">
                 {question.draft ? 'Draft question' : isExperience ? 'Experience' : 'Rating'}
               </span>
               <span className="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
@@ -461,7 +436,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                 <Link
                   href={`/survey/${attemptId}/insights`}
                   prefetch={false}
-                  className={`inline-flex items-center gap-1 rounded-sm font-label text-label-sm underline decoration-2 underline-offset-2 text-light-on-surface dark:text-dark-on-surface ${focusRingClass}`}
+                  className={`inline-flex items-center gap-1 font-label text-label-sm underline decoration-1 underline-offset-2 text-light-on-surface dark:text-dark-on-surface ${focusRingClass}`}
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     lightbulb
@@ -471,7 +446,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
               )}
             </div>
 
-            <h1 className="font-display text-display-md-mobile md:text-[32px] md:leading-[1.18] text-light-on-surface dark:text-dark-on-surface text-balance break-words">
+            <h1 ref={headingRef} tabIndex={-1} className="outline-none font-display text-display-md-mobile md:text-[32px] md:leading-[1.18] text-light-on-surface dark:text-dark-on-surface text-balance break-words">
               {question.text}
             </h1>
 
@@ -487,14 +462,14 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
             {earlier && (
               <div
                 role="note"
-                className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-1 px-3 py-2 rounded-lg border-2 border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-container-low dark:bg-dark-surface-container-low font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
+                className="flex flex-wrap items-center justify-between gap-x-gutter-md gap-y-1 px-3 py-2 border border-light-outline-subtle dark:border-dark-outline-subtle bg-light-surface-container-low dark:bg-dark-surface-container-low font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
               >
                 <span className="min-w-0 flex-1 basis-56">{lookingBackText}</span>
                 <button
                   type="button"
                   disabled={isSubmitting}
                   onClick={backToOpenQuestion}
-                  className={`min-h-6 rounded-sm font-label text-label-sm underline decoration-2 underline-offset-2 cursor-pointer disabled:cursor-not-allowed ${focusRingClass}`}
+                  className={`min-h-6 font-label text-label-sm underline decoration-1 underline-offset-2 cursor-pointer disabled:cursor-not-allowed ${focusRingClass}`}
                 >
                   Go to question {open.position + 1}
                 </button>
@@ -513,14 +488,14 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                       aria-pressed={isSelected}
                       disabled={isSubmitting || isLocked}
                       onClick={() => choose('answered', opt.value)}
-                      className={`dta-press text-left w-full h-auto flex items-start sm:items-center gap-gutter-sm sm:gap-gutter-md px-gutter-md py-2.5 lg:py-2.5 rounded-lg border-2 dta-shadow-sm transition-colors duration-150 ${isLocked ? `cursor-not-allowed ${isSelected ? '' : 'opacity-60'}` : ''} ${focusRingClass} ${
+                      className={`dta-press text-left w-full h-auto flex items-start sm:items-center gap-gutter-sm sm:gap-gutter-md px-gutter-md py-2.5 lg:py-2.5 border ${isLocked ? `cursor-not-allowed ${isSelected ? '' : 'opacity-60'}` : ''} ${focusRingClass} ${
                         isSelected
                           ? 'bg-light-primary-container dark:bg-dark-primary-container border-light-primary dark:border-dark-primary'
                           : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline dark:border-dark-outline hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
                       }`}
                     >
                       <span
-                        className={`inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-sm border-2 font-mono text-mono-md tabular-nums transition-colors duration-150 ${
+                        className={`inline-flex items-center justify-center w-8 h-8 shrink-0 border font-mono text-mono-md tabular-nums ${
                           isSelected
                             ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-light-outline dark:border-dark-outline'
                             : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface border-light-outline dark:border-dark-outline'
@@ -534,9 +509,9 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                         </span>
                       </span>
                       <span
-                        className={`material-symbols-outlined text-[22px] shrink-0 transition-colors duration-150 ${
+                        className={`material-symbols-outlined text-[22px] shrink-0 ${
                           isSelected
-                            ? 'dta-check-pop text-light-primary dark:text-dark-primary'
+                            ? 'text-light-primary dark:text-dark-primary'
                             : 'text-light-on-surface-muted dark:text-dark-on-surface-muted'
                         }`}
                         aria-hidden="true"
@@ -563,14 +538,14 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                       aria-pressed={isSelected}
                       disabled={isSubmitting || isLocked}
                       onClick={() => choose('answered', opt.value)}
-                      className={`dta-press flex sm:flex-col items-center sm:justify-center gap-3 sm:gap-1.5 py-3 sm:py-3.5 px-3.5 sm:px-2 rounded-lg border-2 dta-shadow-sm transition-colors duration-150 ${isLocked ? `cursor-not-allowed ${isSelected ? '' : 'opacity-60'}` : ''} ${focusRingClass} ${
+                      className={`dta-press flex sm:flex-col items-center sm:justify-center gap-3 sm:gap-1.5 py-3 sm:py-3.5 px-3.5 sm:px-2 border ${isLocked ? `cursor-not-allowed ${isSelected ? '' : 'opacity-60'}` : ''} ${focusRingClass} ${
                         isSelected
                           ? 'bg-light-primary-container dark:bg-dark-primary-container border-light-primary dark:border-dark-primary text-light-on-surface dark:text-dark-on-surface'
                           : 'bg-light-surface-container dark:bg-dark-surface-container border-light-outline dark:border-dark-outline text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
                       }`}
                     >
                       <span
-                        className={`inline-flex items-center justify-center w-9 h-9 rounded-sm border-2 border-light-outline dark:border-dark-outline font-display text-title-lg tabular-nums shrink-0 transition-colors duration-150 ${
+                        className={`inline-flex items-center justify-center w-9 h-9 border border-light-outline dark:border-dark-outline font-display text-title-lg tabular-nums shrink-0 ${
                           isSelected
                             ? 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
                             : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface'
@@ -582,9 +557,9 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                         {opt.label}
                       </span>
                       <span
-                        className={`material-symbols-outlined text-[18px] shrink-0 sm:mt-0.5 transition-colors duration-150 ${
+                        className={`material-symbols-outlined text-[18px] shrink-0 sm:mt-0.5 ${
                           isSelected
-                            ? 'dta-check-pop text-light-primary dark:text-dark-primary'
+                            ? 'text-light-primary dark:text-dark-primary'
                             : 'text-light-on-surface-muted/60 dark:text-dark-on-surface-muted/60'
                         }`}
                         aria-hidden="true"
@@ -597,7 +572,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
               </div>
             )}
 
-            {/* Separate neutral actions: Not Tried Yet (when permitted) is a choice, Skip Question goes on at once */}
+            {/* Separate neutral actions: Not Tried Yet (when permitted) and Skip Question. Both go on at once */}
             <div className={`flex flex-col gap-2 pt-1.5 ${isLocked ? 'hidden' : ''}`}>
               <div className="flex flex-wrap items-center gap-2.5">
                 {question.allowNotTriedYet && (
@@ -607,16 +582,14 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                     aria-pressed={draft?.status === 'not_tried_yet'}
                     disabled={isSubmitting}
                     onClick={() => choose('not_tried_yet')}
-                    className={`dta-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border-2 font-label text-label-sm transition-colors duration-150 ${focusRingClass} ${
+                    className={`dta-press inline-flex items-center gap-1.5 px-3.5 py-2 border font-label text-label-sm ${focusRingClass} ${
                       draft?.status === 'not_tried_yet'
-                        ? 'bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border-light-outline dark:border-dark-outline dta-shadow-sm'
+                        ? 'bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border-light-outline dark:border-dark-outline'
                         : 'bg-light-surface-container-low dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-light-outline dark:border-dark-outline hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
                     }`}
                   >
                     <span
-                      className={`material-symbols-outlined text-[16px] ${
-                        draft?.status === 'not_tried_yet' ? 'dta-check-pop' : ''
-                      }`}
+                      className="material-symbols-outlined text-[16px]"
                       aria-hidden="true"
                     >
                       {draft?.status === 'not_tried_yet' ? 'check_circle' : 'explore_off'}
@@ -629,11 +602,15 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                   type="button"
                   disabled={isSubmitting}
                   onClick={handleSkip}
-                  className={`dta-press inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border-2 bg-transparent border-light-outline-subtle dark:border-dark-outline-subtle font-label text-label-sm text-light-on-surface-muted dark:text-dark-on-surface-muted hover:border-light-outline dark:hover:border-dark-outline hover:text-light-on-surface dark:hover:text-dark-on-surface transition-colors duration-150 disabled:cursor-not-allowed ${focusRingClass}`}
+                  className={`dta-press inline-flex items-center gap-1.5 px-3.5 py-2 border bg-transparent border-light-outline-subtle dark:border-dark-outline-subtle font-label text-label-sm text-light-on-surface-muted dark:text-dark-on-surface-muted hover:border-light-outline dark:hover:border-dark-outline hover:text-light-on-surface dark:hover:text-dark-on-surface disabled:cursor-not-allowed ${focusRingClass}`}
                 >
-                  <span className={`material-symbols-outlined text-[16px] ${busy === 'skip' ? 'dta-spin-smooth' : ''}`} aria-hidden="true">
-                    {busy === 'skip' ? 'progress_activity' : 'skip_next'}
-                  </span>
+                  {busy === 'skip' ? (
+                    <Working />
+                  ) : (
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      skip_next
+                    </span>
+                  )}
                   <span>{busy === 'skip' ? 'Skipping...' : 'Skip Question'}</span>
                 </button>
               </div>
@@ -647,7 +624,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
             {message && (
               <p
                 role="alert"
-                className="px-3 py-2 rounded-lg border-2 border-light-error dark:border-dark-error bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
+                className="px-3 py-2 border border-light-error dark:border-dark-error bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
               >
                 {message}
               </p>
@@ -657,7 +634,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
       </main>
 
       {/* Persistent Bottom Navigation Bar */}
-      <footer className="w-full shrink-0 border-t-2 border-light-outline-subtle/60 dark:border-dark-outline-subtle/60 bg-light-surface/95 dark:bg-dark-surface/95">
+      <footer className="w-full shrink-0 border-t border-light-outline-subtle/60 dark:border-dark-outline-subtle/60 bg-light-surface/95 dark:bg-dark-surface/95">
         <div className="max-w-5xl mx-auto px-gutter-md md:px-page-margin py-2.5 lg:py-2.5 flex items-center justify-between gap-gutter-sm sm:gap-gutter-md">
           {/* Bottom-Left: Previous + Submitted Answers Drawer Trigger. On phones the words need the room, so most icons go. */}
           <div className="flex items-center gap-gutter-sm shrink-0">
@@ -665,12 +642,16 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
               type="button"
               disabled={isFirst || isSubmitting}
               onClick={handlePrevious}
-              className={`dta-press shrink-0 inline-flex items-center justify-center gap-gutter-xs px-3 sm:px-gutter-md py-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm disabled:bg-light-surface-container-low dark:disabled:bg-dark-surface-container-low disabled:text-light-on-surface-muted dark:disabled:text-dark-on-surface-muted disabled:border-light-outline-subtle dark:disabled:border-dark-outline-subtle disabled:shadow-none disabled:cursor-not-allowed whitespace-nowrap ${focusRingClass}`}
+              className={`dta-press shrink-0 inline-flex items-center justify-center gap-gutter-xs px-3 sm:px-gutter-md py-2.5 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline disabled:bg-light-surface-container-low dark:disabled:bg-dark-surface-container-low disabled:text-light-on-surface-muted dark:disabled:text-dark-on-surface-muted disabled:border-light-outline-subtle dark:disabled:border-dark-outline-subtle disabled:cursor-not-allowed whitespace-nowrap ${focusRingClass}`}
             >
               <span className="contents max-sm:hidden">
-                <span className={`material-symbols-outlined text-[18px] ${busy === 'previous' ? 'dta-spin-smooth' : ''}`} aria-hidden="true">
-                  {busy === 'previous' ? 'progress_activity' : 'arrow_back'}
-                </span>
+                {busy === 'previous' ? (
+                  <Working />
+                ) : (
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    arrow_back
+                  </span>
+                )}
               </span>
               <span className="font-label text-label-lg">{busy === 'previous' ? 'Loading...' : 'Previous'}</span>
             </button>
@@ -679,7 +660,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
               type="button"
               disabled={answered === 0}
               onClick={handleOpenReview}
-              className={`dta-press shrink-0 inline-flex items-center justify-center gap-gutter-xs px-2.5 sm:px-gutter-md py-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm disabled:bg-light-surface-container-low dark:disabled:bg-dark-surface-container-low disabled:text-light-on-surface-muted dark:disabled:text-dark-on-surface-muted disabled:border-light-outline-subtle dark:disabled:border-dark-outline-subtle disabled:shadow-none disabled:cursor-not-allowed whitespace-nowrap ${focusRingClass}`}
+              className={`dta-press shrink-0 inline-flex items-center justify-center gap-gutter-xs px-2.5 sm:px-gutter-md py-2.5 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline disabled:bg-light-surface-container-low dark:disabled:bg-dark-surface-container-low disabled:text-light-on-surface-muted dark:disabled:text-dark-on-surface-muted disabled:border-light-outline-subtle dark:disabled:border-dark-outline-subtle disabled:cursor-not-allowed whitespace-nowrap ${focusRingClass}`}
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 history
@@ -693,46 +674,40 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
 
           {/* Center Progress & Keyboard Legend */}
           <p className="hidden lg:block font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
-            Saved as you go • 1–{question.options.length} to select
+            Saved as you go • Press 1–{question.options.length} to answer
           </p>
 
-          {/* Bottom-Right: Enter Hint + Continue Button */}
-          <div className="flex items-center gap-gutter-sm md:gap-gutter-md shrink-0">
-            <span
-              className={`hidden md:inline font-mono text-mono-sm whitespace-nowrap transition-colors duration-150 ${
-                draft
-                  ? 'text-light-on-surface dark:text-dark-on-surface'
-                  : 'text-light-on-surface-muted dark:text-dark-on-surface-muted'
-              }`}
-            >
-              {draft ? 'Press Enter ↵' : 'Select an option'}
-            </span>
-            <button
-              type="button"
-              disabled={!draft || isSubmitting}
-              onClick={handleContinue}
-              className={`group dta-press shrink-0 inline-flex items-center justify-center gap-gutter-sm px-gutter-lg max-[374px]:px-gutter-md md:px-gutter-xl py-2.5 rounded-full border-2 whitespace-nowrap transition-colors duration-150 ${
-                validationNudge ? 'dta-nudge' : ''
-              } ${focusRingClass} ${
-                !draft || isSubmitting
-                  ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-muted dark:text-dark-on-surface-muted border-light-outline-subtle dark:border-dark-outline-subtle shadow-none cursor-not-allowed'
-                  : 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-light-outline dark:border-dark-outline dta-shadow-md'
-              }`}
-            >
-              <span className="font-label text-label-lg">
-                {busy === 'continue' ? 'Saving...' : busy === 'next' ? 'Loading...' : 'Continue'}
-              </span>
-              <span className="contents max-[374px]:hidden">
-                <span
-                  className={`material-symbols-outlined text-[20px] ${
-                    busy === 'continue' || busy === 'next' ? 'dta-spin-smooth' : 'transition-transform duration-150 group-hover:not-disabled:translate-x-1'
-                  }`}
-                  aria-hidden="true"
-                >
-                  {busy === 'continue' || busy === 'next' ? 'progress_activity' : 'arrow_forward'}
+          {/* Bottom-Right: choosing an answer goes on by itself. Only while looking back is there a button to the next question. */}
+          <div className="flex items-center shrink-0">
+            {earlier ? (
+              <button
+                type="button"
+                disabled={isSubmitting}
+                onClick={() => !isDoubleClick() && goOn()}
+                className={`dta-press shrink-0 inline-flex items-center justify-center gap-gutter-xs px-3 sm:px-gutter-md py-2.5 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline disabled:cursor-not-allowed whitespace-nowrap ${focusRingClass}`}
+              >
+                <span className="font-label text-label-lg">{busy === 'next' ? 'Loading...' : 'Next'}</span>
+                <span className="contents max-sm:hidden">
+                  {busy === 'next' ? (
+                    <Working />
+                  ) : (
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      arrow_forward
+                    </span>
+                  )}
                 </span>
+              </button>
+            ) : (
+              <span className="inline-flex items-center gap-gutter-sm font-mono text-mono-sm whitespace-nowrap">
+                {busy === 'answer' ? (
+                  <>
+                    Saving... <Working />
+                  </>
+                ) : (
+                  <span className="max-sm:hidden">Choose an answer</span>
+                )}
               </span>
-            </button>
+            )}
           </div>
         </div>
       </footer>
@@ -741,7 +716,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
       <dialog
         ref={finishRef}
         aria-labelledby="finish-title"
-        className="m-auto w-[calc(100%-2rem)] max-w-md p-gutter-lg rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-lg backdrop:bg-brand-navy/45 dark:backdrop:bg-black/60"
+        className="m-auto w-[calc(100%-2rem)] max-w-md p-gutter-lg bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline backdrop:bg-brand-navy/45 dark:backdrop:bg-black/60"
       >
         <div className="flex flex-col gap-gutter-md">
           <h2 id="finish-title" className="font-headline text-headline-md">
@@ -757,14 +732,14 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
             <button
               type="button"
               onClick={() => finishRef.current?.close()}
-              className={`dta-press px-gutter-md py-2.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-label text-label-lg ${focusRingClass}`}
+              className={`dta-press px-gutter-md py-2.5 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-label text-label-lg ${focusRingClass}`}
             >
               Keep going
             </button>
             <button
               type="button"
               onClick={handleFinish}
-              className={`dta-press px-gutter-md py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-label text-label-lg ${focusRingClass}`}
+              className={`dta-press px-gutter-md py-2.5 bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border border-light-outline dark:border-dark-outline font-label text-label-lg ${focusRingClass}`}
             >
               {endsAtClosing ? 'Skip and see results' : 'Finish and see results'}
             </button>
@@ -777,7 +752,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
         ref={removalRef}
         aria-labelledby="removal-title"
         onClose={() => removal && handleKeepAnswers()}
-        className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto p-gutter-lg rounded-xl bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-lg backdrop:bg-brand-navy/45 dark:backdrop:bg-black/60"
+        className="m-auto w-[calc(100%-2rem)] max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto p-gutter-lg bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline backdrop:bg-brand-navy/45 dark:backdrop:bg-black/60"
       >
         {removal && <Removal removal={removal} question={question} onKeep={handleKeepAnswers} onRemove={handleRemoveAnswers} focusRingClass={focusRingClass} />}
       </dialog>
@@ -791,12 +766,12 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
           aria-labelledby="review-drawer-title"
         >
           <div
-            className="fixed inset-0 bg-brand-navy/45 dark:bg-black/60 dta-fade-in"
+            className="fixed inset-0 bg-brand-navy/45 dark:bg-black/60"
             onClick={handleCloseReview}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-full max-w-md h-full bg-light-surface dark:bg-dark-surface border-l-2 border-light-outline dark:border-dark-outline dta-shadow-lg flex flex-col dta-drawer-enter">
-            <div className="shrink-0 p-gutter-md md:p-gutter-lg border-b-2 border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex items-start justify-between gap-gutter-md">
+          <aside className="relative z-10 w-full max-w-md h-full bg-light-surface dark:bg-dark-surface border-l border-light-outline dark:border-dark-outline flex flex-col dta-rule-y">
+            <div className="shrink-0 p-gutter-md md:p-gutter-lg border-b border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container flex items-start justify-between gap-gutter-md">
               <div className="flex flex-col gap-1">
                 <span className="font-mono text-[11px] uppercase tracking-wider text-light-primary-text dark:text-dark-primary">
                   Read-Only Log
@@ -816,7 +791,7 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                 type="button"
                 aria-label="Close submitted responses drawer"
                 onClick={handleCloseReview}
-                className={`dta-press inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high border-2 border-light-outline dark:border-dark-outline shrink-0 ${focusRingClass}`}
+                className={`dta-press inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline shrink-0 ${focusRingClass}`}
               >
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   close
@@ -835,13 +810,13 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
                 return (
                   <article
                     key={item.position}
-                    className="p-gutter-md rounded-lg bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline dta-shadow-sm flex flex-col gap-2"
+                    className="p-gutter-md bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline flex flex-col gap-2"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] text-light-on-surface-muted dark:text-dark-on-surface-muted tabular-nums">
                         #{item.position + 1}
                       </span>
-                      <span className={`px-2 py-0.5 rounded-full border font-label text-[11px] ${badge.classes}`}>
+                      <span className={`px-2 py-0.5 border font-label text-[11px] ${badge.classes}`}>
                         {badge.label}
                       </span>
                     </div>
@@ -858,11 +833,11 @@ export const TypeformQuestionnairePage = ({ attemptId, initialSession, cooldownD
               })}
             </div>
 
-            <div className="shrink-0 p-gutter-md border-t-2 border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container">
+            <div className="shrink-0 p-gutter-md border-t border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container">
               <button
                 type="button"
                 onClick={handleCloseReview}
-                className={`dta-press w-full inline-flex items-center justify-center px-gutter-lg py-2.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-label text-label-lg ${focusRingClass}`}
+                className={`dta-press w-full inline-flex items-center justify-center px-gutter-lg py-2.5 bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border border-light-outline dark:border-dark-outline font-label text-label-lg ${focusRingClass}`}
               >
                 Back to Current Question
               </button>

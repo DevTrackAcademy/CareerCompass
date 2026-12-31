@@ -67,7 +67,7 @@ export function CollegeInput({ choices, value, onChange, describedBy }) {
         autoComplete="off"
         maxLength={200}
         required
-        placeholder="Type its name, for example JNTU"
+        placeholder="Type to search, e.g. JNTU"
         value={text}
         onChange={(event) => {
           setText(event.target.value);
@@ -85,9 +85,9 @@ export function CollegeInput({ choices, value, onChange, describedBy }) {
         hidden={!isOpen}
         // Keeps the focus in the field, so that the list does not close before the click arrives.
         onMouseDown={(event) => event.preventDefault()}
-        className="absolute top-full left-0 right-0 z-20 mt-1.5 rounded-lg overflow-hidden bg-light-surface-container dark:bg-dark-surface-container-high border-2 border-light-outline dark:border-dark-outline dta-shadow-md"
+        className="absolute top-full left-0 right-0 z-20 mt-1.5 overflow-hidden bg-light-surface-container dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline"
       >
-        <p role="status" className={`px-3 py-1.5 border-b-2 border-light-outline-subtle dark:border-dark-outline-subtle font-body text-[12px] leading-snug ${muted}`}>
+        <p role="status" className={`px-3 py-1.5 border-b border-light-outline-subtle dark:border-dark-outline-subtle font-body text-[12px] leading-snug ${muted}`}>
           {isOpen && status}
         </p>
         <ul id={`${id}-list`} role="listbox" aria-label="Colleges" className="max-h-72 overflow-y-auto scroll-pb-12">
@@ -101,7 +101,7 @@ export function CollegeInput({ choices, value, onChange, describedBy }) {
               onClick={() => choose(option)}
               className={`min-h-10 px-3 py-1.5 flex flex-col justify-center cursor-pointer font-body text-[13.5px] leading-snug text-light-on-surface dark:text-dark-on-surface ${
                 // It stays in sight while the others scroll.
-                option === NOT_LISTED ? 'sticky bottom-0 border-t-2 border-light-outline-subtle dark:border-dark-outline-subtle font-bold' : ''
+                option === NOT_LISTED ? 'sticky bottom-0 border-t border-light-outline-subtle dark:border-dark-outline-subtle font-bold' : ''
               } ${
                 i === active
                   ? 'bg-light-primary-container dark:bg-dark-primary-container'

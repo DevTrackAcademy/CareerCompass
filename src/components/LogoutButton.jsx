@@ -11,7 +11,7 @@ export function LogoutButton() {
         type="button"
         onClick={() => run()}
         disabled={pending}
-        className="dta-press shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error border-2 border-light-outline dark:border-dark-outline dta-shadow-sm disabled:opacity-60 disabled:cursor-wait"
+        className="dta-press shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error border border-light-outline dark:border-dark-outline disabled:opacity-60 disabled:cursor-wait"
       >
         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
           logout

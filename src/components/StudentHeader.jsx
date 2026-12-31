@@ -32,7 +32,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
   }, []);
 
   return (
-    <header className="w-full shrink-0 border-b-2 border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface relative z-30">
+    <header className="w-full shrink-0 border-b border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface relative z-30">
       <div className="max-w-5xl mx-auto px-gutter-md md:px-page-margin py-2.5 flex items-center justify-between gap-gutter-md">
         <BrandMark to="/dashboard" hideSubtitleOnMobile size="sm" />
 
@@ -41,7 +41,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
             <button
               type="button"
               onClick={() => router.push('/dashboard')}
-              className="dta-press hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm transition-transform duration-button-press ease-button-press"
+              className="dta-press hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-2 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 arrow_back
@@ -54,7 +54,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
             <button
               type="button"
               onClick={() => router.push('/history')}
-              className="dta-press hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm transition-transform duration-button-press ease-button-press"
+              className="dta-press hidden sm:inline-flex items-center gap-gutter-xs px-gutter-md py-2 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                 history
@@ -71,14 +71,14 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
               onClick={() => setMenuOpen((prev) => !prev)}
               aria-expanded={menuOpen}
               aria-haspopup="true"
-              className="dta-press inline-flex items-center gap-gutter-sm pl-1.5 pr-3 py-1.5 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm transition-transform duration-button-press ease-button-press"
+              className="dta-press inline-flex items-center gap-gutter-sm pl-1.5 pr-3 py-1.5 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline"
             >
-              <span className="inline-flex items-center justify-center w-7 h-7 rounded-full bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border border-light-outline font-headline text-label-sm">
+              <span className="inline-flex items-center justify-center w-7 h-7 bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border border-light-outline dark:border-dark-outline font-headline text-label-sm">
                 {initialsOf(name)}
               </span>
               <span className="hidden sm:inline max-w-40 truncate font-label text-label-lg">{name}</span>
               <span
-                className={`material-symbols-outlined text-[18px] transition-transform duration-200 ${
+                className={`material-symbols-outlined text-[18px] ${
                   menuOpen ? 'rotate-180' : ''
                 }`}
                 aria-hidden="true"
@@ -90,7 +90,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
             {menuOpen && (
               <div
                 role="menu"
-                className="dta-dropdown-enter absolute right-0 mt-2 w-60 rounded-lg bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline dta-shadow-md p-2 z-40"
+                className="dta-rule absolute right-0 mt-2 w-60 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-2 z-40"
               >
                 <div className="px-3 py-2 border-b border-light-outline-subtle dark:border-dark-outline-subtle mb-1">
                   <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface truncate">
@@ -108,7 +108,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
                     setMenuOpen(false);
                     router.push('/profile');
                   }}
-                  className="w-full text-left flex items-center gap-gutter-sm px-3 py-2 rounded-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+                  className="w-full text-left flex items-center gap-gutter-sm px-3 py-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     person
@@ -123,7 +123,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
                     setMenuOpen(false);
                     router.push('/history');
                   }}
-                  className="w-full text-left flex items-center gap-gutter-sm px-3 py-2 rounded-sm font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
+                  className="w-full text-left flex items-center gap-gutter-sm px-3 py-2 font-body text-body-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     history
@@ -138,7 +138,7 @@ export const StudentHeader = ({ name, email, showHistoryButton = true, showBackT
                   role="menuitem"
                   disabled={pending}
                   onClick={() => run()}
-                  className="w-full text-left flex items-center gap-gutter-sm px-3 py-2 rounded-sm font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-error dark:hover:bg-dark-error hover:text-light-on-error dark:hover:text-dark-on-error"
+                  className="w-full text-left flex items-center gap-gutter-sm px-3 py-2 font-label text-label-sm text-light-on-surface dark:text-dark-on-surface hover:bg-light-error dark:hover:bg-dark-error hover:text-light-on-error dark:hover:text-dark-on-error"
                 >
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     logout

@@ -32,7 +32,7 @@ export const BrandMark = ({
           alt="Career Compass"
           width="640"
           height="201"
-          className={`${logoSize} w-auto max-w-full object-contain object-left select-none dark:px-1.5 dark:py-[3px] dark:rounded-md dark:bg-light-surface`}
+          className={`${logoSize} w-auto max-w-full object-contain object-left select-none dark:px-1.5 dark:py-[3px] dark:bg-light-surface`}
           draggable={false}
         />
       </picture>

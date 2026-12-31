@@ -187,7 +187,7 @@ export const AdminPage = ({ colleges, staff, admins, invitations, cooldownDays, 
           <Item
             key={id}
             title={
-              <Link href={`/admin/colleges/${id}`} className="underline decoration-2 underline-offset-4 hover:text-light-primary-text dark:hover:text-dark-primary">
+              <Link href={`/admin/colleges/${id}`} className="underline decoration-1 underline-offset-4 hover:text-light-primary-text dark:hover:text-dark-primary">
                 {name}
               </Link>
             }

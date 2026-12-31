@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import { BrandMark } from '@/src/components/BrandMark';
+import { Compass } from '@/src/components/Hairline';
 import { TestChip } from '@/src/components/TestBanner';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { saveFeedback } from '@/src/lib/assessment-client';
@@ -11,29 +12,10 @@ import { addRole, suggestRoles } from '@/src/lib/career-roles';
 import { isTestResult, leadingCareers } from '@/src/lib/result';
 import { RoleInput } from './RoleInput';
 
-const AnimatedCompassBadge = () => (
-  <div className="hidden sm:flex shrink-0 w-16 h-16 rounded-xl bg-light-surface-container dark:bg-dark-surface-container-high border-2 border-light-outline dark:border-dark-outline dta-shadow-sm items-center justify-center">
-    <svg className="w-12 h-12" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-      <circle className="dta-pulse-ring" cx="32" cy="32" r="20" stroke="#FF6B35" strokeWidth="2" />
-      <g className="dta-orbit-medium">
-        <circle cx="32" cy="8" r="3.5" fill="#6EE7B7" stroke="#1B1F3B" strokeWidth="1.8" />
-        <circle cx="54" cy="40" r="3" fill="#4EA8FF" stroke="#1B1F3B" strokeWidth="1.8" />
-      </g>
-      <g className="dta-float">
-        <circle cx="32" cy="32" r="15" fill="#FFE066" stroke="#1B1F3B" strokeWidth="2.5" />
-        <polygon
-          className="dta-compass-rotate"
-          points="32,20 36,32 32,44 28,32"
-          fill="#FF6B35"
-          stroke="#1B1F3B"
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-        <circle cx="32" cy="32" r="2.8" fill="#FFF8F0" stroke="#1B1F3B" strokeWidth="1.5" />
-      </g>
-    </svg>
-  </div>
-);
+const NORMAL = 'text-light-on-surface dark:text-dark-on-surface';
+const MUTED = 'text-light-on-surface-muted dark:text-dark-on-surface-muted';
+/** On the solid ink of a chosen answer. */
+const CHOSEN = 'text-light-on-secondary dark:text-dark-on-secondary';
 
 /** `saved` is the feedback sent earlier, or null. Sending it again replaces it. */
 export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
@@ -115,21 +97,21 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
   return (
     <div className="dta-page-transition min-h-(--dta-screen) flex flex-col">
       {/* Compact Top Header */}
-      <header className="w-full shrink-0 border-b-2 border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface">
+      <header className="w-full shrink-0 border-b border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface">
         <div className="max-w-5xl mx-auto px-gutter-md md:px-page-margin py-2 flex items-center justify-between gap-gutter-md">
           <BrandMark to="/dashboard" hideSubtitleOnMobile size="sm" />
           <div className="flex items-center gap-gutter-xs sm:gap-gutter-sm shrink-0">
             <button
               type="button"
               onClick={() => router.push(`/results/${attemptId}`)}
-              className={`dta-press shrink-0 inline-flex items-center justify-center px-2.5 sm:px-gutter-md py-1.5 rounded-full bg-transparent text-light-on-surface dark:text-dark-on-surface border-2 border-transparent hover:border-light-outline dark:hover:border-dark-outline hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high ${focusRingClass}`}
+              className={`dta-press shrink-0 inline-flex items-center justify-center px-2.5 sm:px-gutter-md py-1.5 bg-transparent text-light-on-surface dark:text-dark-on-surface border border-transparent hover:border-light-outline dark:hover:border-dark-outline hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high ${focusRingClass}`}
             >
               <span className="font-label text-label-sm">Back to Results</span>
             </button>
             <button
               type="button"
               onClick={() => router.push('/dashboard')}
-              className={`hidden sm:inline-flex dta-press shrink-0 items-center justify-center px-gutter-md py-1.5 rounded-full bg-transparent text-light-on-surface dark:text-dark-on-surface border-2 border-transparent hover:border-light-outline dark:hover:border-dark-outline hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high ${focusRingClass}`}
+              className={`hidden sm:inline-flex dta-press shrink-0 items-center justify-center px-gutter-md py-1.5 bg-transparent text-light-on-surface dark:text-dark-on-surface border border-transparent hover:border-light-outline dark:hover:border-dark-outline hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high ${focusRingClass}`}
             >
               <span className="font-label text-label-sm">Dashboard</span>
             </button>
@@ -141,14 +123,14 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
       {/* Compact Responsive Feedback Stage */}
       <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-page-margin py-3 lg:py-[clamp(8px,1.4dvh,18px)] flex flex-col justify-center gap-2.5 lg:gap-[clamp(8px,1.3dvh,14px)]">
         {/* Heading */}
-        <section className="flex flex-col gap-0.5">
+        <section className="flex flex-col gap-gutter-sm pb-gutter-sm">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-mono text-[10.5px] text-light-on-surface-muted dark:text-dark-on-surface-muted uppercase tracking-wider">
               {isInconclusive ? 'General Preference Check-In' : 'Recommendation Feedback'}
             </span>
             {isTestResult(result) && <TestChip />}
           </div>
-          <h1 className="font-display text-[24px] leading-[1.12] sm:text-[28px] lg:text-[clamp(1.5rem,2.1vw,2rem)] text-light-on-surface dark:text-dark-on-surface text-balance">
+          <h1 className="dta-headline text-[32px] sm:text-[42px] lg:text-[48px] text-light-on-surface dark:text-dark-on-surface text-balance">
             {isInconclusive
               ? 'Which career directions are you curious to explore?'
               : 'Do these career directions feel right for you?'}
@@ -162,10 +144,10 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
 
         {/* Assessment Summary Banner Card */}
         {isInconclusive ? (
-          <article className="bg-light-milestone/35 dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-3 lg:px-4 lg:py-3 dta-shadow-md flex items-center justify-between gap-gutter-md">
+          <article className="bg-light-milestone/35 dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-3 lg:px-4 lg:py-3 flex items-center justify-between gap-gutter-md">
             <div className="flex flex-col gap-1.5 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border-2 border-light-outline dark:border-dark-outline font-label text-[11px]">
+                <span className="px-2.5 py-0.5 bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border border-light-outline dark:border-dark-outline font-label text-[11px]">
                   No Leading Direction
                 </span>
               </div>
@@ -173,13 +155,13 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                 {result.headline ? `${result.headline.title}. ${result.headline.text}` : 'No direction stands out yet. That is a normal result.'}
               </p>
             </div>
-            <AnimatedCompassBadge />
+            <Compass className="hidden sm:block w-14 h-14" />
           </article>
         ) : (
-          <article className="bg-light-primary-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-3 lg:px-4 lg:py-3 dta-shadow-md flex items-center justify-between gap-gutter-md">
+          <article className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-3 lg:px-4 lg:py-3 flex items-center justify-between gap-gutter-md">
             <div className="flex flex-col gap-2 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-0.5 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline font-label text-[11px]">
+                <span className="px-2.5 py-0.5 bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border border-light-outline dark:border-dark-outline font-label text-[11px]">
                   {leading.length > 1 ? 'Supported Career Directions' : 'Supported Career Direction'}
                 </span>
               </div>
@@ -188,10 +170,10 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                 {leading.map((career) => (
                   <div
                     key={career.id}
-                    className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-light-surface-container dark:bg-dark-surface-container-high border-2 border-light-outline dark:border-dark-outline dta-shadow-sm"
+                    className="inline-flex items-center gap-2 px-3 py-1.5 bg-light-surface-container dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline"
                   >
                     <span
-                      className={`inline-flex items-center justify-center w-6 h-6 rounded-sm border border-light-outline shrink-0 ${careerLook(career.id).colorClass}`}
+                      className={`inline-flex items-center justify-center w-6 h-6 border border-light-outline dark:border-dark-outline shrink-0 ${careerLook(career.id).colorClass}`}
                     >
                       <span className="material-symbols-outlined text-[14px]" aria-hidden="true">
                         {careerLook(career.id).icon}
@@ -204,37 +186,35 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                 ))}
               </div>
             </div>
-            <AnimatedCompassBadge />
+            <Compass className="hidden sm:block w-14 h-14" />
           </article>
         )}
 
         {/* Non-Inconclusive Flow: 3 Interactive Options */}
         {!isInconclusive && (
-          <section className="grid grid-cols-1 md:grid-cols-3 gap-2.5" aria-label="Feedback choices">
+          <section className="grid grid-cols-1 md:grid-cols-3 max-md:[&>*+*]:-mt-px md:[&>*+*]:-ml-px" aria-label="Feedback choices">
             <button
               type="button"
               aria-pressed={choice === 'aligned'}
               onClick={() => handleSelectChoice('aligned')}
-              className={`group dta-press text-left p-3.5 rounded-xl border-2 border-light-outline dark:border-dark-outline dta-shadow-sm flex items-start gap-3 transition-colors duration-150 ${focusRingClass} ${
+              className={`group dta-press text-left p-3.5 border border-light-outline dark:border-dark-outline flex items-start gap-3 ${focusRingClass} ${
                 choice === 'aligned'
-                  ? 'bg-light-secondary dark:bg-dark-surface-container-high'
+                  ? 'bg-light-secondary dark:bg-dark-secondary'
                   : 'bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
               }`}
             >
               <span
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-full bg-light-secondary text-light-on-secondary border-2 border-light-outline shrink-0 transition-transform duration-150 ${
-                  choice === 'aligned' ? 'scale-105' : 'group-hover:scale-105'
-                }`}
+                className="inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline shrink-0"
               >
-                <span className="dta-thumb-nod material-symbols-outlined text-[19px]" aria-hidden="true">
+                <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
                   thumb_up
                 </span>
               </span>
               <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="font-title text-[15px] leading-snug text-light-on-surface dark:text-dark-on-surface">
+                <span className={`font-title text-[15px] leading-snug ${choice === 'aligned' ? CHOSEN : NORMAL}`}>
                   Yes, these feel right.
                 </span>
-                <span className="font-body text-[12.5px] leading-snug text-light-on-surface-muted dark:text-dark-on-surface-muted">
+                <span className={`font-body text-[12.5px] leading-snug ${choice === 'aligned' ? CHOSEN : MUTED}`}>
                   These directions match what I want to explore.
                 </span>
               </div>
@@ -244,27 +224,25 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
               type="button"
               aria-pressed={choice === 'partial'}
               onClick={() => handleSelectChoice('partial')}
-              className={`group dta-press text-left p-3.5 rounded-xl border-2 border-light-outline dark:border-dark-outline dta-shadow-sm flex items-start gap-3 transition-colors duration-150 ${focusRingClass} ${
+              className={`group dta-press text-left p-3.5 border border-light-outline dark:border-dark-outline flex items-start gap-3 ${focusRingClass} ${
                 choice === 'partial'
-                  ? 'bg-light-tertiary dark:bg-dark-surface-container-high'
+                  ? 'bg-light-secondary dark:bg-dark-secondary'
                   : 'bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
               }`}
             >
               <span
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-tertiary text-light-on-tertiary border-2 border-light-outline shrink-0 transition-transform duration-150 ${
-                  choice === 'partial' ? 'scale-105' : 'group-hover:scale-105'
-                }`}
+                className="inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline shrink-0"
               >
                 <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
                   balance
                 </span>
               </span>
               <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="font-title text-[15px] leading-snug text-light-on-surface dark:text-dark-on-surface">
+                <span className={`font-title text-[15px] leading-snug ${choice === 'partial' ? CHOSEN : NORMAL}`}>
                   Partially, some directions interest me.
                 </span>
                 <span
-                  className={`font-body text-[12.5px] leading-snug dark:text-dark-on-surface-muted ${choice === 'partial' ? 'text-light-on-tertiary' : 'text-light-on-surface-muted'}`}
+                  className={`font-body text-[12.5px] leading-snug ${choice === 'partial' ? CHOSEN : MUTED}`}
                 >
                   I want to pick the mix of paths that fit me best.
                 </span>
@@ -275,26 +253,24 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
               type="button"
               aria-pressed={choice === 'different'}
               onClick={() => handleSelectChoice('different')}
-              className={`group dta-press text-left p-3.5 rounded-xl border-2 border-light-outline dark:border-dark-outline dta-shadow-sm flex items-start gap-3 transition-colors duration-150 ${focusRingClass} ${
+              className={`group dta-press text-left p-3.5 border border-light-outline dark:border-dark-outline flex items-start gap-3 ${focusRingClass} ${
                 choice === 'different'
-                  ? 'bg-light-milestone dark:bg-dark-surface-container-high'
+                  ? 'bg-light-secondary dark:bg-dark-secondary'
                   : 'bg-light-surface-container dark:bg-dark-surface-container hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container-high'
               }`}
             >
               <span
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-md bg-light-milestone text-light-on-milestone border-2 border-light-outline shrink-0 transition-transform duration-150 ${
-                  choice === 'different' ? 'scale-105' : 'group-hover:scale-105'
-                }`}
+                className="inline-flex items-center justify-center w-9 h-9 bg-light-surface-container-low dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline shrink-0"
               >
-                <span className="dta-compass-seek material-symbols-outlined text-[19px]" aria-hidden="true">
+                <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
                   explore
                 </span>
               </span>
               <div className="flex flex-col gap-0.5 min-w-0">
-                <span className="font-title text-[15px] leading-snug text-light-on-surface dark:text-dark-on-surface">
+                <span className={`font-title text-[15px] leading-snug ${choice === 'different' ? CHOSEN : NORMAL}`}>
                   Not quite, I see myself somewhere else.
                 </span>
-                <span className="font-body text-[12.5px] leading-snug text-light-on-surface-muted dark:text-dark-on-surface-muted">
+                <span className={`font-body text-[12.5px] leading-snug ${choice === 'different' ? CHOSEN : MUTED}`}>
                   Let me choose the directions that interest me more.
                 </span>
               </div>
@@ -306,13 +282,13 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
         {!isInconclusive && choice === 'aligned' && (
           <section
             key="panel-aligned"
-            className="dta-expand bg-light-secondary dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-4 md:p-5 dta-shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
+            className="dta-rule bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md"
             aria-live="polite"
           >
             <div className="flex items-start sm:items-center gap-3">
               <span
-                className={`inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container text-light-on-surface border-2 border-light-outline shrink-0 ${
-                  confirmedType === 'aligned' ? 'dta-confirm' : ''
+                className={`inline-flex items-center justify-center w-10 h-10 bg-light-surface-container text-light-on-surface border border-light-outline dark:border-dark-outline shrink-0 ${
+                  confirmedType === 'aligned' ? 'dta-rule' : ''
                 }`}
               >
                 <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -320,10 +296,10 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                 </span>
               </span>
               <div className="flex flex-col gap-0.5">
-                <h2 className="font-title text-title-lg text-light-on-secondary dark:text-dark-on-surface">
+                <h2 className="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface">
                   {confirmedType === 'aligned' ? 'Thanks for your feedback!' : 'Great—thanks for confirming.'}
                 </h2>
-                <p className="font-body text-body-sm text-light-on-secondary dark:text-dark-on-surface-muted">
+                <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface-muted">
                   Your report stays in your test history.
                 </p>
               </div>
@@ -333,9 +309,9 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
               type="button"
               disabled={confirmedType !== null || isSending}
               onClick={() => handleSubmitFeedback('aligned')}
-              className={`group dta-press shrink-0 inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full border-2 border-light-outline dark:border-dark-outline dta-shadow-md ${focusRingClass} ${
+              className={`group dta-press shrink-0 inline-flex items-center justify-center gap-2 px-6 py-2.5 border border-light-outline dark:border-dark-outline ${focusRingClass} ${
                 confirmedType === 'aligned'
-                  ? 'dta-confirm bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone'
+                  ? 'dta-rule bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone'
                   : 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary'
               }`}
             >
@@ -343,7 +319,7 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                 {isSending ? 'Saving...' : confirmedType === 'aligned' ? 'Confirmed!' : 'Confirm & Continue'}
               </span>
               <span
-                className="material-symbols-outlined text-[18px] transition-transform duration-150 group-hover:translate-x-1"
+                className="material-symbols-outlined text-[18px]"
                 aria-hidden="true"
               >
                 {confirmedType === 'aligned' ? 'check_circle' : 'arrow_forward'}
@@ -356,7 +332,7 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
         {(isInconclusive || choice === 'partial' || choice === 'different') && (
           <section
             key={isInconclusive ? 'panel-general' : `panel-${choice}`}
-            className="dta-expand bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-3 lg:px-4 lg:py-3 dta-shadow-lg flex flex-col gap-2.5"
+            className="dta-rule bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-3 lg:px-4 lg:py-3 flex flex-col gap-2.5"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
@@ -371,7 +347,7 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                   Choose from all 16 directions—multiple selections are welcome.
                 </p>
               </div>
-              <span className="px-2.5 py-0.5 rounded-full bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline font-mono text-[11px] tabular-nums">
+              <span className="px-2.5 py-0.5 bg-light-surface-container-low dark:bg-dark-surface-container-high border border-light-outline dark:border-dark-outline font-mono text-[11px] tabular-nums">
                 {selectedDirectionIds.length} selected
               </span>
             </div>
@@ -389,7 +365,7 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                     type="button"
                     aria-pressed={isPicked}
                     onClick={() => handleToggleDirection(opt.id)}
-                    className={`dta-press text-left px-2.5 py-1.5 rounded-lg border-2 flex items-center justify-between gap-1.5 transition-colors duration-150 ${focusRingClass} ${
+                    className={`dta-press text-left px-2.5 py-1.5 border flex items-center justify-between gap-1.5 ${focusRingClass} ${
                       isPicked
                         ? 'bg-light-primary-container dark:bg-dark-primary-container border-light-primary dark:border-dark-primary'
                         : 'bg-light-surface-container-low dark:bg-dark-surface-container-low border-light-outline dark:border-dark-outline hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high'
@@ -399,9 +375,9 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                       {opt.name}
                     </span>
                     <span
-                      className={`material-symbols-outlined text-[16px] shrink-0 transition-colors duration-150 ${
+                      className={`material-symbols-outlined text-[16px] shrink-0 ${
                         isPicked
-                          ? 'dta-check-pop text-light-primary dark:text-dark-primary'
+                          ? 'text-light-primary dark:text-dark-primary'
                           : 'text-light-on-surface-muted dark:text-dark-on-surface-muted'
                       }`}
                       aria-hidden="true"
@@ -436,12 +412,12 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                 type="button"
                 disabled={confirmedType !== null || isSending || !canSubmitMulti}
                 onClick={() => handleSubmitFeedback(isInconclusive ? 'general_preference' : choice || 'different')}
-                className={`group dta-press shrink-0 inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full border-2 whitespace-nowrap transition-colors duration-150 ${focusRingClass} ${
+                className={`group dta-press shrink-0 inline-flex items-center justify-center gap-2 px-6 py-2.5 border whitespace-nowrap ${focusRingClass} ${
                   confirmedType !== null
-                    ? 'dta-confirm bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary border-light-outline dark:border-dark-outline dta-shadow-md'
+                    ? 'dta-rule bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary border-light-outline dark:border-dark-outline'
                     : !canSubmitMulti
-                      ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-muted dark:text-dark-on-surface-muted border-light-outline-subtle dark:border-dark-outline-subtle shadow-none cursor-not-allowed'
-                      : 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-light-outline dark:border-dark-outline dta-shadow-md'
+                      ? 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface-muted dark:text-dark-on-surface-muted border-light-outline-subtle dark:border-dark-outline-subtle cursor-not-allowed'
+                      : 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-light-outline dark:border-dark-outline'
                 }`}
               >
                 <span className="font-label text-label-lg">
@@ -454,7 +430,7 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
                         : 'Submit Feedback'}
                 </span>
                 <span
-                  className="material-symbols-outlined text-[18px] transition-transform duration-150 group-hover:not-disabled:translate-x-0.5"
+                  className="material-symbols-outlined text-[18px]"
                   aria-hidden="true"
                 >
                   {confirmedType !== null ? 'check_circle' : 'send'}
@@ -467,7 +443,7 @@ export const RecommendationFeedbackPage = ({ attemptId, result, saved }) => {
         {message && (
           <p
             role="alert"
-            className="px-3 py-2 rounded-lg border-2 border-light-error dark:border-dark-error bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
+            className="px-3 py-2 border border-light-error dark:border-dark-error bg-light-surface-container dark:bg-dark-surface-container font-body text-body-sm text-light-on-surface dark:text-dark-on-surface"
           >
             {message}
           </p>

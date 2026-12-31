@@ -5,9 +5,10 @@ import { useState } from 'react';
 /** The parts that the forms share. */
 
 const iconClass =
-  'material-symbols-outlined text-[18px] text-light-on-surface-muted dark:text-dark-on-surface-muted group-focus-within:text-light-primary dark:group-focus-within:text-dark-primary group-focus-within:-translate-x-[1px] group-focus-within:-translate-y-[1px] transition-all duration-150 absolute left-3.5 z-10 pointer-events-none';
+  'material-symbols-outlined text-[18px] text-light-on-surface-muted dark:text-dark-on-surface-muted group-focus-within:text-light-primary dark:group-focus-within:text-dark-primary absolute left-3.5 z-10 pointer-events-none';
+/** An empty field has a dashed border and a faint, slanted example. A filled one has a solid border and stronger text. */
 export const inputClass =
-  'dta-input w-full pl-11 py-2.5 rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-muted dark:placeholder:text-dark-on-surface-muted border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-body text-[14px] leading-5 focus:outline-none focus:ring-0 focus:border-light-primary dark:focus:border-dark-primary';
+  'dta-input w-full pl-11 py-2.5 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface placeholder:italic placeholder:font-normal placeholder:text-light-on-surface-muted/60 dark:placeholder:text-dark-on-surface-muted/60 placeholder-shown:border-dashed border border-light-outline dark:border-dark-outline font-body font-medium text-[14px] leading-5 focus:outline-none focus:ring-0 focus:border-light-primary dark:focus:border-dark-primary';
 export const labelClass = 'font-label text-[13px] font-bold text-light-on-surface dark:text-dark-on-surface';
 
 /**
@@ -31,12 +32,12 @@ export function IconInput({ icon, ...props }) {
   );
 }
 
-export const EmailInput = (props) => <IconInput icon="mail" id="email" type="email" placeholder="you@example.com" inputMode="email" autoComplete="email" required {...props} />;
+export const EmailInput = (props) => <IconInput icon="mail" id="email" type="email" placeholder="e.g. you@example.com" inputMode="email" autoComplete="email" required {...props} />;
 
-export const NameInput = (props) => <IconInput icon="person" id="name" type="text" placeholder="Your full name" autoComplete="name" maxLength={100} required {...props} />;
+export const NameInput = (props) => <IconInput icon="person" id="name" type="text" placeholder="Type your full name" autoComplete="name" maxLength={100} required {...props} />;
 
 /** For the 6-digit code from an email. Phones offer to fill it in. */
-export const CodeInput = (props) => <IconInput icon="pin" id="code" type="text" placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required {...props} />;
+export const CodeInput = (props) => <IconInput icon="pin" id="code" type="text" placeholder="Type the 6-digit code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required {...props} />;
 
 /** A label above its field. */
 export function Field({ id, label, children }) {
@@ -62,7 +63,7 @@ export function PasswordInput(props) {
         type="button"
         onClick={() => setVisible((prev) => !prev)}
         aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute right-2.5 z-10 inline-flex items-center justify-center w-8 h-8 rounded-sm text-light-on-surface-muted dark:text-dark-on-surface-muted hover:text-light-on-surface dark:hover:text-dark-on-surface group-focus-within:-translate-x-[1px] group-focus-within:-translate-y-[1px] transition-all duration-150 cursor-pointer"
+        className="absolute right-2.5 z-10 inline-flex items-center justify-center w-8 h-8 text-light-on-surface-muted dark:text-dark-on-surface-muted hover:text-light-on-surface dark:hover:text-dark-on-surface cursor-pointer"
       >
         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
           {visible ? 'visibility_off' : 'visibility'}
@@ -79,7 +80,7 @@ export function FormError({ error }) {
       key={error.count}
       id="form-error"
       role="alert"
-      className="dta-nudge flex items-center gap-2 px-3 py-2 rounded-md bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error border-2 border-light-outline dark:border-dark-outline"
+      className="dta-rule flex items-center gap-2 px-3 py-2 bg-light-error dark:bg-dark-error text-light-on-error dark:text-dark-on-error border border-light-outline dark:border-dark-outline"
     >
       <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">
         error
@@ -94,11 +95,11 @@ export function SubmitButton({ pending, label, pendingLabel }) {
     <button
       type="submit"
       disabled={pending}
-      className="group dta-press w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-3 rounded-full bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border-2 border-light-outline dark:border-dark-outline dta-shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-outline dark:focus-visible:outline-dark-outline disabled:opacity-60 disabled:cursor-wait"
+      className="group dta-press w-full inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-3 bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary border border-light-outline dark:border-dark-outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-light-outline dark:focus-visible:outline-dark-outline disabled:opacity-60 disabled:cursor-wait"
     >
       <span className="font-label text-label-lg">{pending ? pendingLabel : label}</span>
       <span
-        className="material-symbols-outlined text-[18px] transition-transform duration-150 group-hover:translate-x-1"
+        className="material-symbols-outlined text-[18px]"
         aria-hidden="true"
       >
         arrow_forward
@@ -108,13 +109,13 @@ export function SubmitButton({ pending, label, pendingLabel }) {
 }
 
 export const textLinkClass =
-  'font-label text-[14px] font-bold text-light-on-surface dark:text-dark-on-surface underline decoration-2 underline-offset-4 hover:text-light-primary-text dark:hover:text-dark-primary transition-colors duration-150 cursor-pointer disabled:opacity-60 disabled:cursor-wait';
+  'font-label text-[14px] font-bold text-light-on-surface dark:text-dark-on-surface underline decoration-1 underline-offset-4 hover:text-light-primary-text dark:hover:text-dark-primary cursor-pointer disabled:opacity-60 disabled:cursor-wait';
 
 export function Notice({ children }) {
   return (
     <div
       role="status"
-      className="dta-save-pop flex items-center gap-2 px-3 py-2 rounded-md bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border-2 border-light-outline dark:border-dark-outline"
+      className="dta-rule flex items-center gap-2 px-3 py-2 bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border border-light-outline dark:border-dark-outline"
     >
       <span className="material-symbols-outlined text-[16px] shrink-0" aria-hidden="true">
         info
@@ -147,9 +148,9 @@ export function SocialButtons({ pending, onChoose }) {
   return (
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-3" aria-hidden="true">
-        <span className="flex-1 border-t-2 border-light-outline-subtle dark:border-dark-outline-subtle" />
+        <span className="flex-1 border-t border-light-outline-subtle dark:border-dark-outline-subtle" />
         <span className="font-mono text-mono-sm text-light-on-surface-muted dark:text-dark-on-surface-muted">or continue with</span>
-        <span className="flex-1 border-t-2 border-light-outline-subtle dark:border-dark-outline-subtle" />
+        <span className="flex-1 border-t border-light-outline-subtle dark:border-dark-outline-subtle" />
       </div>
       <div className="grid grid-cols-2 gap-3">
         {Object.entries({ google: 'Google', github: 'GitHub' }).map(([id, name]) => (
@@ -159,7 +160,7 @@ export function SocialButtons({ pending, onChoose }) {
             disabled={pending}
             onClick={() => onChoose(id)}
             aria-label={`Continue with ${name}`}
-            className="dta-press inline-flex items-center justify-center gap-2 px-3 py-2 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-label text-label-lg disabled:opacity-60 disabled:cursor-wait"
+            className="dta-press inline-flex items-center justify-center gap-2 px-3 py-2 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface border border-light-outline dark:border-dark-outline font-label text-label-lg disabled:opacity-60 disabled:cursor-wait"
           >
             {LOGOS[id]}
             {name}

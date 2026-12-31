@@ -12,13 +12,14 @@ import { ConsentNotice, NOT_ACCEPTED } from './ConsentNotice';
 const hintClass = 'font-body text-[12.5px] leading-snug text-light-on-surface-muted dark:text-dark-on-surface-muted';
 const YEARS = ['1st year', '2nd year', '3rd year', '4th year', '5th year', '6th year'];
 
+/** Until a choice is made it looks like the other empty fields: a required select without a value is invalid. */
 function Select({ icon, children, ...props }) {
   return (
     <div className="group relative flex items-center">
       <span className="material-symbols-outlined text-[18px] text-light-on-surface-muted dark:text-dark-on-surface-muted absolute left-3.5 z-10 pointer-events-none" aria-hidden="true">
         {icon}
       </span>
-      <select required className={`${inputClass} pr-10 appearance-none cursor-pointer`} {...props}>
+      <select required className={`${inputClass} pr-10 appearance-none cursor-pointer invalid:border-dashed invalid:italic invalid:font-normal invalid:text-light-on-surface-muted/60 dark:invalid:text-dark-on-surface-muted/60 [&>option]:not-italic [&>option]:text-light-on-surface dark:[&>option]:text-dark-on-surface dark:[&>option]:bg-dark-surface-container`} {...props}>
         {children}
       </select>
       <span className="material-symbols-outlined text-[18px] text-light-on-surface-muted dark:text-dark-on-surface-muted absolute right-3 z-10 pointer-events-none" aria-hidden="true">
@@ -119,15 +120,25 @@ export function StudentDetailsForm({ name, email, profile, colleges, notice, des
         run(e.currentTarget);
       }}
     >
+      {isNew && (
+        <p className="font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
+          Please fill in the fields with a dashed border. The faint text in them is only an example.
+        </p>
+      )}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-3.5">
         <Field id="name" label="Full name">
           <NameInput {...common} defaultValue={name} />
         </Field>
         <Field id="email" label="Email address">
-          <IconInput icon="mail" id="email" type="email" value={email} readOnly />
+          <IconInput icon="lock" id="email" type="email" value={email} readOnly aria-describedby={isNew ? 'email-hint' : undefined} className={`${inputClass} pr-3.5 bg-light-surface-container-low! dark:bg-dark-surface-container-low! cursor-not-allowed`} />
+          {isNew && (
+            <p id="email-hint" className={hintClass}>
+              This is the email you signed up with. It cannot be changed here.
+            </p>
+          )}
         </Field>
         <Field id="phone" label="Phone number">
-          <IconInput icon="call" id="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="98765 43210" maxLength={30} required {...common} defaultValue={profile?.phoneNumber} />
+          <IconInput icon="call" id="phone" type="tel" inputMode="tel" autoComplete="tel" placeholder="e.g. 98765 43210" maxLength={30} required {...common} defaultValue={profile?.phoneNumber} />
         </Field>
         <label className="sm:col-span-2 flex items-center gap-2.5 min-h-10 cursor-pointer font-body text-body-sm text-light-on-surface dark:text-dark-on-surface">
           <input
@@ -163,14 +174,14 @@ export function StudentDetailsForm({ name, email, profile, colleges, notice, des
             </Field>
             {college === NOT_LISTED && (
               <Field id="unlisted" label="Name of your college">
-                <IconInput icon="edit" id="unlisted" type="text" maxLength={200} required {...common} defaultValue={profile?.unlistedCollegeName ?? ''} />
+                <IconInput icon="edit" id="unlisted" type="text" placeholder="Type its full name" maxLength={200} required {...common} defaultValue={profile?.unlistedCollegeName ?? ''} />
               </Field>
             )}
             <Field id="course" label="Course">
-              <IconInput icon="school" id="course" type="text" placeholder="B.Tech" maxLength={100} required {...common} defaultValue={profile?.course} />
+              <IconInput icon="school" id="course" type="text" placeholder="e.g. B.Tech" maxLength={100} required {...common} defaultValue={profile?.course} />
             </Field>
             <Field id="department" label="Department">
-              <IconInput icon="category" id="department" type="text" placeholder="Computer Science" maxLength={100} required {...common} defaultValue={profile?.department} />
+              <IconInput icon="category" id="department" type="text" placeholder="e.g. Computer Science" maxLength={100} required {...common} defaultValue={profile?.department} />
             </Field>
             <Field id="year" label="Year of study">
               <Select icon="calendar_today" id="year" {...common} defaultValue={profile?.yearOfStudy ?? ''}>
@@ -185,10 +196,10 @@ export function StudentDetailsForm({ name, email, profile, colleges, notice, des
               </Select>
             </Field>
             <Field id="graduation" label="Graduation year">
-              <IconInput icon="event" id="graduation" type="text" inputMode="numeric" placeholder="2028" maxLength={4} required {...common} defaultValue={profile?.graduationYear} />
+              <IconInput icon="event" id="graduation" type="text" inputMode="numeric" placeholder="e.g. 2028" maxLength={4} required {...common} defaultValue={profile?.graduationYear} />
             </Field>
             <Field id="roll" label="Roll number (optional)">
-              <IconInput icon="badge" id="roll" type="text" maxLength={50} {...common} defaultValue={profile?.rollNumber ?? ''} />
+              <IconInput icon="badge" id="roll" type="text" placeholder="Leave empty if you have none" maxLength={50} {...common} defaultValue={profile?.rollNumber ?? ''} />
             </Field>
           </>
         )}

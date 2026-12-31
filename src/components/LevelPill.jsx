@@ -34,7 +34,7 @@ export const LEVELS = {
 
 export const LevelPill = ({ level }) => (
   <span
-    className={`inline-flex items-center gap-1 rounded-full border font-label whitespace-nowrap px-2 py-0.5 text-[10.5px] ${LEVELS[level].badge}`}
+    className={`inline-flex items-center gap-1 border font-label whitespace-nowrap px-2 py-0.5 text-[10.5px] ${LEVELS[level].badge}`}
   >
     <span className="material-symbols-outlined text-[13px]" aria-hidden="true">
       {LEVELS[level].icon}

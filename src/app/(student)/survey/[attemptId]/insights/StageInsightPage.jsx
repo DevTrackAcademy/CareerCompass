@@ -1,11 +1,12 @@
 import Link from 'next/link';
 import { BrandMark } from '@/src/components/BrandMark';
 import { LevelPill } from '@/src/components/LevelPill';
+import { Masthead } from '@/src/components/Masthead';
 import { ThemeToggle } from '@/src/components/ThemeToggle';
 import { careerLook } from '@/src/lib/career-look';
 
 const muted = 'text-light-on-surface-muted dark:text-dark-on-surface-muted';
-const border = 'border-2 border-light-outline dark:border-dark-outline';
+const border = 'border border-light-outline dark:border-dark-outline';
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary focus-visible:ring-offset-2 focus-visible:ring-offset-light-surface dark:focus-visible:ring-offset-dark-surface';
 
@@ -13,10 +14,10 @@ const focusRing =
 const OPEN_EVIDENCE = 2;
 
 const HEADINGS = {
-  interests: ['What draws you in so far', 'A first impression of different kinds of technology work.', 'lightbulb'],
-  style: ['How you like to think and work', 'How you describe yourself. These notes never decide which directions appear.', 'psychology'],
-  directions: ['Directions that are emerging', 'Where your answers point so far, and why. In alphabetical order, not ranked.', 'explore'],
-  none: ['No direction stands out yet', 'That is a normal place to be. Here is what your answers say so far.', 'explore'],
+  interests: ['What draws you in so far', 'A first impression of different kinds of technology work.'],
+  style: ['How you like to think and work', 'How you describe yourself. These notes never decide which directions appear.'],
+  directions: ['Directions that are emerging', 'Where your answers point so far, and why. In alphabetical order, not ranked.'],
+  none: ['No direction stands out yet', 'That is a normal place to be. Here is what your answers say so far.'],
 };
 
 const Icon = ({ name, className = 'text-[18px]' }) => (
@@ -27,7 +28,7 @@ const Icon = ({ name, className = 'text-[18px]' }) => (
 
 function Card({ title, icon, text, children, className = '' }) {
   return (
-    <section className={`bg-light-surface-container dark:bg-dark-surface-container ${border} rounded-xl p-4 md:p-5 dta-shadow-md flex flex-col gap-3 min-w-0 ${className}`}>
+    <section className={`bg-light-surface-container dark:bg-dark-surface-container ${border} p-4 md:p-5 flex flex-col gap-3 min-w-0 ${className}`}>
       <div className="flex flex-col gap-1">
         <h2 className="font-headline text-title-lg flex items-start gap-2">
           <Icon name={icon} className="text-[20px] mt-1" />
@@ -56,7 +57,7 @@ const Facts = ({ items }) => (
 const Highlights = ({ items }) => (
   <ul className="flex flex-wrap gap-2">
     {items.map((item) => (
-      <li key={item} className={`px-3 py-1.5 rounded-lg ${border} dta-shadow-sm bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary font-title text-[14.5px] leading-snug`}>
+      <li key={item} className={`px-3 py-1.5 ${border} bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary font-title text-[14.5px] leading-snug`}>
         {item}
       </li>
     ))}
@@ -93,12 +94,12 @@ function Stages({ attemptId, stages, current }) {
           const content = (
             <>
               <span
-                className={`inline-flex items-center justify-center w-9 h-9 rounded-full font-mono text-mono-md ${
+                className={`inline-flex items-center justify-center w-9 h-9 font-mono text-mono-md ${
                   isCurrent
-                    ? `${border} dta-shadow-sm bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary`
+                    ? `${border} bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary`
                     : status === 'completed'
                       ? `${border} bg-light-secondary dark:bg-dark-secondary text-light-on-secondary dark:text-dark-on-secondary`
-                      : `border-2 border-dashed border-light-outline-subtle dark:border-dark-outline ${muted}`
+                      : `border border-dashed border-light-outline-subtle dark:border-dark-outline ${muted}`
                 }`}
               >
                 {status === 'skipped' ? <Icon name="remove" /> : stage}
@@ -109,7 +110,7 @@ function Stages({ attemptId, stages, current }) {
               </span>
             </>
           );
-          const className = 'flex flex-col items-center gap-1.5 rounded-lg p-1';
+          const className = 'flex flex-col items-center gap-1.5 p-1';
           return (
             <li key={stage} className="flex-1 min-w-0">
               {status === 'completed' && !isCurrent ? (
@@ -128,20 +129,6 @@ function Stages({ attemptId, stages, current }) {
     </nav>
   );
 }
-
-const Emblem = ({ icon }) => (
-  <div className={`shrink-0 hidden sm:flex relative w-20 h-20 rounded-xl items-center justify-center bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone ${border} dta-shadow-md`} aria-hidden="true">
-    <svg className="absolute inset-0 w-full h-full" viewBox="0 0 64 64" fill="none">
-      <circle cx="32" cy="32" r="26" className="dta-hairline-orbit stroke-light-outline/40" strokeWidth="1.2" strokeDasharray="3 4" />
-      <g className="dta-orbit-radar">
-        <circle cx="32" cy="6" r="3" fill="#FF6B35" stroke="#1B1F3B" strokeWidth="1.7" />
-      </g>
-    </svg>
-    <span className="dta-float inline-flex">
-      <Icon name={icon} className="text-[32px]" />
-    </span>
-  </div>
-);
 
 const Interests = ({ insight }) => (
   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
@@ -189,13 +176,13 @@ const EVIDENCE = [
 function Direction({ direction, open }) {
   const look = careerLook(direction.id);
   return (
-    <article className={`bg-light-surface-container dark:bg-dark-surface-container ${border} rounded-xl p-4 md:p-5 dta-shadow-md flex flex-col gap-3 min-w-0`}>
+    <article className={`bg-light-surface-container dark:bg-dark-surface-container ${border} p-4 md:p-5 flex flex-col gap-3 min-w-0`}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <span className={`inline-flex items-center justify-center w-9 h-9 rounded-md border-2 border-light-outline shrink-0 ${look.colorClass}`}>
+        <span className={`inline-flex items-center justify-center w-9 h-9 border border-light-outline dark:border-dark-outline shrink-0 ${look.colorClass}`}>
           <Icon name={look.icon} className="text-[20px]" />
         </span>
         <h3 className="font-headline text-title-lg">{direction.name}</h3>
-        <span className="px-2.5 py-0.5 rounded-full border-2 border-dashed border-light-outline dark:border-dark-outline font-label text-label-sm">Provisional</span>
+        <span className="px-2.5 py-0.5 border border-dashed border-light-outline dark:border-dark-outline font-label text-label-sm">Provisional</span>
       </div>
       <p className={`font-body text-body-sm ${muted}`}>{direction.description}</p>
       <div className="flex flex-col gap-1.5">
@@ -203,16 +190,16 @@ function Direction({ direction, open }) {
         <p className="font-body text-body-sm">{direction.strength}.</p>
         <Facts items={direction.reasons} />
       </div>
-      <details open={open} className={`group rounded-lg ${border} bg-light-surface-container-low dark:bg-dark-surface-container-low`}>
-        <summary className={`cursor-pointer list-none [&::-webkit-details-marker]:hidden rounded-lg px-3 py-2.5 flex items-center justify-between gap-2 ${focusRing}`}>
+      <details open={open} className={`group ${border} bg-light-surface-container-low dark:bg-dark-surface-container-low`}>
+        <summary className={`cursor-pointer list-none [&::-webkit-details-marker]:hidden px-3 py-2.5 flex items-center justify-between gap-2 ${focusRing}`}>
           <span className="font-body text-body-sm">
             <strong className="font-title">Evidence:</strong> {direction.supports.length} supporting, {direction.missing.length} missing, {direction.contradicts.length} contradictory
           </span>
-          <Icon name="expand_more" className="text-[20px] transition-transform duration-200 motion-reduce:transition-none group-open:rotate-180" />
+          <Icon name="expand_more" className="text-[20px] group-open:rotate-180" />
         </summary>
         <div className="px-3 pb-3 grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-3">
           {EVIDENCE.map(([key, title, icon, empty]) => (
-            <div key={key} className="min-w-0 flex flex-col gap-1.5 pt-2 border-t-2 border-light-outline-subtle dark:border-dark-outline-subtle">
+            <div key={key} className="min-w-0 flex flex-col gap-1.5 pt-2 border-t border-light-outline-subtle dark:border-dark-outline-subtle">
               <h5 className="font-title text-[13.5px] flex items-center gap-1.5">
                 <Icon name={icon} className="text-[16px]" />
                 {title}
@@ -269,7 +256,7 @@ function Directions({ insight }) {
   const { directions, sharedAnswers, earlySigns, headline, missing, oneAnswer, contradictory, changes } = insight;
   return (
     <div className="flex flex-col gap-4">
-      <p role="note" className={`px-3 py-2.5 rounded-lg ${border} bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary font-body text-body-sm flex items-start gap-2`}>
+      <p role="note" className={`px-3 py-2.5 ${border} bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary font-body text-body-sm flex items-start gap-2`}>
         <Icon name="edit_note" className="text-[20px]" />
         <span>
           <strong className="font-title">Provisional and subject to change.</strong> This shows your answers so far. Every stage can add, change or remove a direction.
@@ -298,7 +285,7 @@ function Directions({ insight }) {
         <Card title="Early signs, not directions yet" icon="eco" text={earlySigns.meaning}>
           <ul className="flex flex-wrap gap-2">
             {earlySigns.careers.map(({ id, name }) => (
-              <li key={id} className="px-2.5 py-1 rounded-full border-2 border-dashed border-light-outline dark:border-dark-outline font-label text-label-sm">
+              <li key={id} className="px-2.5 py-1 border border-dashed border-light-outline dark:border-dark-outline font-label text-label-sm">
                 {name}
               </li>
             ))}
@@ -333,7 +320,7 @@ function Next({ next, stages, inProgress }) {
   if (!inProgress && !isDone) return null;
   const title = next.stage === null ? 'What comes next' : isDone ? `What stage ${next.stage} went on to explore` : `What stage ${next.stage} may explore`;
   return (
-    <section className={`rounded-xl ${border} p-4 md:p-5 bg-light-primary-container dark:bg-dark-surface-container-high text-light-on-primary-container dark:text-dark-on-surface flex flex-col gap-1`}>
+    <section className={`${border} p-4 md:p-5 bg-light-primary-container dark:bg-dark-surface-container-high text-light-on-primary-container dark:text-dark-on-surface flex flex-col gap-1`}>
       <h2 className="font-headline text-title-lg flex items-start gap-2">
         <Icon name="flag" className="text-[20px] mt-1" />
         {title}
@@ -356,7 +343,7 @@ function Next({ next, stages, inProgress }) {
  */
 export function StageInsightPage({ attemptId, inProgress, answered, stages, insight }) {
   const isNew = inProgress && answered === insight.answered;
-  const [heading, text, icon] = HEADINGS[insight.kind === 'directions' && insight.directions.length === 0 ? 'none' : insight.kind];
+  const [heading, text] = HEADINGS[insight.kind === 'directions' && insight.directions.length === 0 ? 'none' : insight.kind];
   const onward = !inProgress
     ? 'Back to your results'
     : !isNew
@@ -366,40 +353,42 @@ export function StageInsightPage({ attemptId, inProgress, answered, stages, insi
         : `Continue to stage ${insight.next.stage}`;
   return (
     <div className="dta-page-transition min-h-(--dta-screen) flex flex-col text-light-on-surface dark:text-dark-on-surface">
-      <header className="w-full shrink-0 border-b-2 border-light-outline dark:border-dark-outline">
+      <header className="w-full shrink-0 border-b border-light-outline dark:border-dark-outline">
         <div className="max-w-5xl mx-auto px-gutter-md md:px-page-margin py-2.5 flex items-center justify-between gap-gutter-md">
           <BrandMark to="/dashboard" hideSubtitleOnMobile size="sm" />
           <ThemeToggle />
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-page-margin py-5 flex flex-col gap-5">
-        <Stages attemptId={attemptId} stages={stages} current={insight.stage} />
-        <div className="flex items-center justify-between gap-gutter-md">
-          <div className="min-w-0 flex flex-col gap-1.5">
-            <p className="font-mono text-mono-sm flex items-center gap-1.5">
-              <Icon name="check_circle" className={`text-[18px] ${isNew ? 'dta-check-pop' : ''}`} />
+      <main className="flex-1 flex flex-col">
+        <Masthead
+          kicker={
+            <>
+              <Icon name="check_circle" />
               Stage {insight.stage} completed · after {insight.answered} questions
-            </p>
-            <h1 className="font-display text-display-md-mobile md:text-[34px] md:leading-[1.12] text-balance break-words">{heading}</h1>
-            <p className={`font-body text-body-md ${muted}`}>{text}</p>
-          </div>
-          <Emblem icon={icon} />
+            </>
+          }
+          title={heading}
+        >
+          <p>{text}</p>
+        </Masthead>
+        <div className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-page-margin py-5 flex flex-col gap-5">
+          <Stages attemptId={attemptId} stages={stages} current={insight.stage} />
+          {insight.kind === 'interests' && <Interests insight={insight} />}
+          {insight.kind === 'style' && <Style insight={insight} />}
+          {insight.kind === 'directions' && <Directions insight={insight} />}
+          <Next next={insight.next} stages={stages} inProgress={inProgress} />
         </div>
-        {insight.kind === 'interests' && <Interests insight={insight} />}
-        {insight.kind === 'style' && <Style insight={insight} />}
-        {insight.kind === 'directions' && <Directions insight={insight} />}
-        <Next next={insight.next} stages={stages} inProgress={inProgress} />
       </main>
 
-      <footer className="sticky bottom-0 z-10 w-full border-t-2 border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface">
+      <footer className="sticky bottom-0 z-10 w-full border-t border-light-outline dark:border-dark-outline bg-light-surface dark:bg-dark-surface">
         <div className="max-w-5xl mx-auto px-gutter-md md:px-page-margin py-2.5 flex items-center justify-between gap-gutter-sm">
-          <Link href="/dashboard" prefetch={false} className={`dta-press shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-gutter-md py-2.5 rounded-full ${border} dta-shadow-sm bg-light-surface-container dark:bg-dark-surface-container font-label text-label-lg ${focusRing}`}>
+          <Link href="/dashboard" prefetch={false} className={`dta-press shrink-0 inline-flex items-center gap-1.5 px-2.5 sm:px-gutter-md py-2.5 ${border} bg-light-surface-container dark:bg-dark-surface-container font-label text-label-lg ${focusRing}`}>
             <Icon name="home" />
             <span className="max-sm:sr-only">Dashboard</span>
           </Link>
           <p className={`hidden md:block font-mono text-mono-sm ${muted}`}>{inProgress ? 'Your answers are saved' : 'This test is finished'}</p>
-          <Link href={inProgress ? `/survey/${attemptId}` : `/results/${attemptId}`} replace prefetch={false} className={`group dta-press inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 rounded-full ${border} dta-shadow-md bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg text-center ${focusRing}`}>
+          <Link href={inProgress ? `/survey/${attemptId}` : `/results/${attemptId}`} replace prefetch={false} className={`group dta-press inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-2.5 ${border} bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-label text-label-lg text-center ${focusRing}`}>
             {onward}
             <span className="contents max-[374px]:hidden">
               <Icon name="arrow_forward" className="text-[20px]" />

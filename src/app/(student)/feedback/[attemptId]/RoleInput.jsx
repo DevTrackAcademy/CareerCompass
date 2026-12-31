@@ -5,7 +5,7 @@ import { MAX_ROLE_LENGTH, MAX_ROLES } from '@/src/lib/career-roles';
 
 const focusRing =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:focus-visible:ring-dark-primary focus-visible:ring-offset-2 focus-visible:ring-offset-light-surface-container dark:focus-visible:ring-offset-dark-surface-container';
-const outline = 'border-2 border-light-outline dark:border-dark-outline';
+const outline = 'border border-light-outline dark:border-dark-outline';
 const muted = 'text-light-on-surface-muted dark:text-dark-on-surface-muted';
 
 /**
@@ -74,7 +74,7 @@ export function RoleInput({ text, onText, suggestions, roles, onAdd, onRemove, m
             maxLength={MAX_ROLE_LENGTH}
             disabled={disabled}
             value={text}
-            placeholder="For example Data Analyst"
+            placeholder="e.g. Data Analyst"
             onChange={(event) => {
               onText(event.target.value);
               setIsOpen(true);
@@ -83,7 +83,7 @@ export function RoleInput({ text, onText, suggestions, roles, onAdd, onRemove, m
             onKeyDown={handleKeyDown}
             onBlur={close}
             // 16 px on phones: an iPhone zooms into fields with smaller text.
-            className={`dta-input w-full h-11 px-3 rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-muted dark:placeholder:text-dark-on-surface-muted ${outline} font-body text-[16px] sm:text-[14px] ${focusRing}`}
+            className={`dta-input w-full h-11 px-3 bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface placeholder:italic placeholder:font-normal placeholder:text-light-on-surface-muted/60 dark:placeholder:text-dark-on-surface-muted/60 placeholder-shown:border-dashed ${outline} font-body text-[16px] sm:text-[14px] ${focusRing}`}
           />
           <ul
             id={`${id}-list`}
@@ -92,7 +92,7 @@ export function RoleInput({ text, onText, suggestions, roles, onAdd, onRemove, m
             hidden={options.length === 0}
             // Keeps the focus in the field, so that the list does not close before the click arrives.
             onMouseDown={(event) => event.preventDefault()}
-            className={`absolute bottom-full left-0 right-0 z-20 mb-1.5 rounded-lg overflow-hidden bg-light-surface-container dark:bg-dark-surface-container-high ${outline} dta-shadow-md`}
+            className={`absolute bottom-full left-0 right-0 z-20 mb-1.5 overflow-hidden bg-light-surface-container dark:bg-dark-surface-container-high ${outline}`}
           >
             {options.map(({ name, isDirection }, i) => (
               <li
@@ -117,9 +117,9 @@ export function RoleInput({ text, onText, suggestions, roles, onAdd, onRemove, m
           // The field keeps the focus, and a phone its keyboard, for the next role.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => add(text)}
-          className={`dta-press shrink-0 h-11 px-4 inline-flex items-center gap-1 rounded-full ${outline} font-label text-label-lg disabled:cursor-not-allowed disabled:shadow-none ${focusRing} ${
+          className={`dta-press shrink-0 h-11 px-4 inline-flex items-center gap-1 ${outline} font-label text-label-lg disabled:cursor-not-allowed ${focusRing} ${
             text.trim()
-              ? 'bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary dta-shadow-sm'
+              ? 'bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary'
               : `bg-light-surface-container-low dark:bg-dark-surface-container-low ${muted}`
           }`}
         >
@@ -154,7 +154,7 @@ export function RoleInput({ text, onText, suggestions, roles, onAdd, onRemove, m
           {roles.map((role) => (
             <li
               key={role}
-              className={`max-w-full inline-flex items-center rounded-lg bg-light-primary-container dark:bg-dark-primary-container ${outline}`}
+              className={`max-w-full inline-flex items-center bg-light-primary-container dark:bg-dark-primary-container ${outline}`}
             >
               <span className="min-w-0 pl-2.5 py-1 font-title text-[13px] leading-tight break-words text-light-on-primary-container dark:text-dark-on-primary-container">{role}</span>
               <button
@@ -166,7 +166,7 @@ export function RoleInput({ text, onText, suggestions, roles, onAdd, onRemove, m
                   // The button goes away, and with the last role the whole list.
                   (roles.length > 1 ? chosen : input).current?.focus();
                 }}
-                className={`shrink-0 w-9 h-9 inline-flex items-center justify-center rounded-md text-light-on-primary-container dark:text-dark-on-primary-container ${focusRing}`}
+                className={`shrink-0 w-9 h-9 inline-flex items-center justify-center text-light-on-primary-container dark:text-dark-on-primary-container ${focusRing}`}
               >
                 <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
                   close

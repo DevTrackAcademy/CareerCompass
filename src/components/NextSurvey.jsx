@@ -45,7 +45,7 @@ export function ExceptionButton({ userId, name, next: { inProgress, waitUntil, e
       <dialog
         ref={dialog}
         aria-labelledby={`exception-${userId}`}
-        className="m-auto w-[min(32rem,calc(100vw-2rem))] max-h-[85vh] rounded-xl border-2 border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface p-4 md:p-5 backdrop:bg-black/50"
+        className="m-auto w-[min(32rem,calc(100vw-2rem))] max-h-[85vh] border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface p-4 md:p-5 backdrop:bg-black/50"
       >
         <form className="flex flex-col gap-3" onSubmit={submit}>
           <h2 id={`exception-${userId}`} className="font-headline text-title-lg break-words">
@@ -61,7 +61,7 @@ export function ExceptionButton({ userId, name, next: { inProgress, waitUntil, e
               minLength={MIN_REASON_LENGTH}
               maxLength={MAX_REASON_LENGTH}
               // 16 px on phones: an iPhone zooms into fields with smaller text.
-              className="dta-input w-full px-3 py-2 rounded-md bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline font-body text-[16px] sm:text-[14px]"
+              className="dta-input w-full px-3 py-2 bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline font-body text-[16px] sm:text-[14px]"
             />
           </label>
           <p className={mutedClass}>Keep it short and leave out health or family details.</p>

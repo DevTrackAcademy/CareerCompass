@@ -18,7 +18,7 @@ export const mutedClass = 'font-body text-body-sm text-light-on-surface-muted da
 export function ConsolePage({ home, title, text, back, children }) {
   return (
     <div className="dta-page-transition min-h-screen flex flex-col">
-      <header className="w-full border-b-2 border-light-outline dark:border-dark-outline">
+      <header className="w-full border-b border-light-outline dark:border-dark-outline">
         <div className="max-w-5xl mx-auto px-gutter-md md:px-page-margin py-2.5 flex items-center justify-between gap-gutter-md">
           <BrandMark to={home} size="sm" hideSubtitleOnMobile />
           <div className="flex items-center gap-gutter-sm">
@@ -34,7 +34,7 @@ export function ConsolePage({ home, title, text, back, children }) {
           </Link>
         )}
         <div className="flex flex-col gap-1">
-          <h1 className="font-display text-display-md-mobile md:text-[34px] md:leading-[1.1] text-light-on-surface dark:text-dark-on-surface break-words">{title}</h1>
+          <h1 className="dta-headline text-[36px] md:text-[52px] text-light-on-surface dark:text-dark-on-surface break-words">{title}</h1>
           <p className={mutedClass}>{text}</p>
         </div>
         {children}
@@ -45,7 +45,7 @@ export function ConsolePage({ home, title, text, back, children }) {
 
 export function Card({ title, text, children }) {
   return (
-    <section className="bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-4 md:p-5 dta-shadow-md flex flex-col gap-3 min-w-0">
+    <section className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-4 md:p-5 flex flex-col gap-3 min-w-0">
       <div className="flex flex-col gap-0.5">
         <h2 className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">{title}</h2>
         {text && <p className={mutedClass}>{text}</p>}
@@ -57,7 +57,7 @@ export function Card({ title, text, children }) {
 
 export function List({ empty, children }) {
   if (children.length === 0) return <p className={mutedClass}>{empty}</p>;
-  return <ul className="flex flex-col divide-y-2 divide-light-outline-subtle dark:divide-dark-outline-subtle">{children}</ul>;
+  return <ul className="flex flex-col divide-y divide-light-outline-subtle dark:divide-dark-outline-subtle">{children}</ul>;
 }
 
 /** One person, college or invitation: facts on the left, buttons on the right, one below the other on a phone. */
@@ -68,7 +68,7 @@ export function Item({ title, badge, lines, children }) {
         <p className="font-title text-title-md text-light-on-surface dark:text-dark-on-surface break-words">
           {title}
           {badge && (
-            <span className="ml-2 inline-flex align-middle px-2 py-0.5 rounded-full bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border border-light-outline font-label text-[11px]">
+            <span className="ml-2 inline-flex align-middle px-2 py-0.5 bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border border-light-outline dark:border-dark-outline font-label text-[11px]">
               {badge}
             </span>
           )}
@@ -85,7 +85,7 @@ export function Item({ title, badge, lines, children }) {
 }
 
 const buttonClass =
-  'dta-press inline-flex items-center justify-center px-4 py-1.5 rounded-full border-2 border-light-outline dark:border-dark-outline dta-shadow-sm font-label text-label-sm disabled:opacity-60 disabled:cursor-wait';
+  'dta-press inline-flex items-center justify-center px-4 py-1.5 border border-light-outline dark:border-dark-outline font-label text-label-sm disabled:opacity-60 disabled:cursor-wait';
 const COLORS = {
   main: 'bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary',
   plain: 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface',
@@ -180,7 +180,7 @@ export function InvitationLink({ link, email }) {
   return (
     <div className="flex flex-col gap-2">
       <Notice>Send this link to {email} yourself. It is shown only once, works for 72 hours, and only for this person.</Notice>
-      <input readOnly value={link} aria-label="Invitation link" onFocus={(e) => e.target.select()} className="w-full px-3 py-2 rounded-md bg-light-surface-container-low dark:bg-dark-surface-container-low border-2 border-light-outline dark:border-dark-outline font-mono text-[12px]" />
+      <input readOnly value={link} aria-label="Invitation link" onFocus={(e) => e.target.select()} className="w-full px-3 py-2 bg-light-surface-container-low dark:bg-dark-surface-container-low border border-light-outline dark:border-dark-outline font-mono text-[12px]" />
       <Button className="self-start" onClick={copy}>
         {copied ? 'Copied' : 'Copy link'}
       </Button>

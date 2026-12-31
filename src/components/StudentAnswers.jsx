@@ -30,13 +30,13 @@ export function StudentAnswers({ attemptId, name, isTest }) {
         ref={dialog}
         aria-label={`Single answers of ${name}`}
         onClose={() => setAnswers(null)}
-        className="m-auto w-[min(42rem,calc(100vw-2rem))] max-h-[85vh] rounded-xl border-2 border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface p-4 md:p-5 backdrop:bg-black/50"
+        className="m-auto w-[min(42rem,calc(100vw-2rem))] max-h-[85vh] border border-light-outline dark:border-dark-outline bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface p-4 md:p-5 backdrop:bg-black/50"
       >
         <div className="flex flex-col gap-3">
           <h2 className="font-headline text-title-lg break-words">Single answers of {name}</h2>
           {isTest && <TestNote />}
           {answers ? (
-            <ol className="flex flex-col divide-y-2 divide-light-outline-subtle dark:divide-dark-outline-subtle">
+            <ol className="flex flex-col divide-y divide-light-outline-subtle dark:divide-dark-outline-subtle">
               {answers.map(({ position, text, status, answer }) => (
                 <li key={position} className="py-2.5 flex flex-col gap-0.5">
                   <p className="font-body text-body-sm break-words">

@@ -20,7 +20,7 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
       <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-page-margin py-4 lg:py-[clamp(10px,1.8dvh,22px)] flex flex-col justify-center gap-3.5 lg:gap-3">
         {/* Page Header & Back Link */}
         <section className="shrink-0 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col gap-gutter-sm pb-gutter-sm">
             <button
               type="button"
               onClick={() => router.push('/dashboard')}
@@ -31,7 +31,7 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
               </span>
               <span>Back to Dashboard</span>
             </button>
-            <h1 className="font-display text-display-md-mobile md:text-[clamp(26px,3.2dvh,34px)] md:leading-[1.1] text-light-on-surface dark:text-dark-on-surface">
+            <h1 className="dta-headline text-[40px] md:text-[56px] text-light-on-surface dark:text-dark-on-surface">
               Student Profile
             </h1>
             <p className="font-body text-body-sm text-light-on-surface-muted dark:text-dark-on-surface-muted max-w-prose">
@@ -46,12 +46,12 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
           <div className="lg:col-span-4 flex flex-col gap-3">
             {/* Section 1: Identity Overview Card */}
             <section
-              className="bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-4 dta-shadow-md flex flex-col gap-3"
+              className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-4 flex flex-col gap-3"
               aria-label="Student identity"
             >
               <div className="flex items-center gap-3">
-                <div className="relative shrink-0 dta-float">
-                  <div className="w-14 h-14 rounded-xl bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border-2 border-light-outline dark:border-dark-outline dta-shadow-sm flex items-center justify-center transition-transform duration-200 hover:scale-[1.03]">
+                <div className="relative shrink-0">
+                  <div className="w-14 h-14 bg-light-milestone dark:bg-dark-milestone text-light-on-milestone dark:text-dark-on-milestone border border-light-outline dark:border-dark-outline flex items-center justify-center">
                     <span className="font-display text-headline-sm">{initialsOf(name)}</span>
                   </div>
                 </div>
@@ -67,7 +67,7 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
               </div>
 
               <div>
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary border border-light-outline dark:border-dark-outline font-label text-[12px] break-words">
+                <span className="inline-flex items-center px-2.5 py-0.5 bg-light-tertiary dark:bg-dark-tertiary text-light-on-tertiary dark:text-dark-on-tertiary border border-light-outline dark:border-dark-outline font-label text-[12px] break-words">
                   DevTrack Explorer
                 </span>
               </div>
@@ -82,7 +82,7 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
 
             {/* Section 3: Appearance Preferences */}
             <section
-              className="bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-4 dta-shadow-md flex flex-col gap-2.5"
+              className="bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-4 flex flex-col gap-2.5"
               aria-label="Appearance preferences"
             >
               <div className="flex flex-col gap-0.5">
@@ -99,14 +99,14 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
                   type="button"
                   onClick={() => setTheme('light')}
                   aria-pressed={theme === 'light'}
-                  className={`dta-press flex items-center justify-between gap-2 px-3 py-2 rounded-lg border-2 border-light-outline dark:border-dark-outline dta-shadow-sm transition-colors duration-150 text-left ${
+                  className={`dta-press flex items-center justify-between gap-2 px-3 py-2 border border-light-outline dark:border-dark-outline text-left ${
                     theme === 'light'
                       ? 'bg-light-primary-container dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface'
                       : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-md bg-light-milestone text-light-on-milestone border-2 border-light-outline">
+                    <span className="inline-flex items-center justify-center w-8 h-8 shrink-0 bg-light-milestone text-light-on-milestone border border-light-outline dark:border-dark-outline">
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                         light_mode
                       </span>
@@ -130,14 +130,14 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
                   type="button"
                   onClick={() => setTheme('dark')}
                   aria-pressed={theme === 'dark'}
-                  className={`dta-press flex items-center justify-between gap-2 px-3 py-2 rounded-lg border-2 border-light-outline dark:border-dark-outline dta-shadow-sm transition-colors duration-150 text-left ${
+                  className={`dta-press flex items-center justify-between gap-2 px-3 py-2 border border-light-outline dark:border-dark-outline text-left ${
                     theme === 'dark'
                       ? 'bg-light-surface-container-low dark:bg-dark-primary-container text-light-on-surface dark:text-dark-on-surface'
                       : 'bg-light-surface-container-low dark:bg-dark-surface-container-low text-light-on-surface dark:text-dark-on-surface'
                   }`}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="inline-flex items-center justify-center w-8 h-8 shrink-0 rounded-md bg-brand-navy text-brand-cream border-2 border-light-outline dark:border-dark-outline">
+                    <span className="inline-flex items-center justify-center w-8 h-8 shrink-0 bg-brand-navy text-brand-cream border border-light-outline dark:border-dark-outline">
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                         dark_mode
                       </span>
@@ -161,7 +161,7 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
 
             {/* Section 4: Account Session / Logout */}
             <section
-              className="mt-auto bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-4 dta-shadow-sm flex items-center justify-between gap-3"
+              className="mt-auto bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-4 flex items-center justify-between gap-3"
               aria-label="Account session"
             >
               <h2 className="font-headline text-title-md text-light-on-surface dark:text-dark-on-surface">Session</h2>
@@ -172,10 +172,10 @@ export const StudentProfilePage = ({ name, email, profile, colleges }) => {
 
           {/* Right Column: Personal & Education Details Form */}
           <section
-            className="lg:col-span-8 lg:self-start bg-light-surface-container dark:bg-dark-surface-container border-2 border-light-outline dark:border-dark-outline rounded-xl p-4 md:p-5 dta-shadow-md flex flex-col gap-4"
+            className="lg:col-span-8 lg:self-start bg-light-surface-container dark:bg-dark-surface-container border border-light-outline dark:border-dark-outline p-4 md:p-5 flex flex-col gap-4"
             aria-label="Account details"
           >
-            <div className="flex flex-col gap-0.5 pb-3 border-b-2 border-light-outline-subtle dark:border-dark-outline-subtle">
+            <div className="flex flex-col gap-0.5 pb-3 border-b border-light-outline-subtle dark:border-dark-outline-subtle">
               <h2 className="font-headline text-title-lg text-light-on-surface dark:text-dark-on-surface">
                 Personal & Education Details
               </h2>
